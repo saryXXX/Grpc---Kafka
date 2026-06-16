@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package user;
+
+service UserService {
+  rpc GetUser (UserRequest) returns (UserResponse);
+  rpc CreateUser (CreateUserRequest) returns (UserResponse);
+  rpc UpdateUserBalance (UpdateBalanceRequest) returns (UserResponse);
+  rpc ListUsers (Empty) returns (ListUsersResponse);
+}
+
+message Empty {}
+
+message UserRequest {
+  string id = 1;
+}
+
+message CreateUserRequest {
+  string name = 1;
+  string email = 2;
+  double balance = 3;
+}
+
+message UpdateBalanceRequest {
+  string id = 1;
+  double amount = 2; // can be positive (refund) or negative (payment)
+}
+
+message UserResponse {
+  string id = 1;
+  string name = 2;
+  string email = 3;
+  double balance = 4;
+}
+
+message ListUsersResponse {
+  repeated UserResponse users = 1;
+}
