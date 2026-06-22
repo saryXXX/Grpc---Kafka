@@ -1,0 +1,2320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>E-Commerce Microservices - API Gateway Dashboard</title>
+  <!-- Google Fonts: Inter for UI, Fira Code for Code/JSON -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <style>
+    :root {
+      --bg-base: #0b0f19;
+      --bg-panel: #111827;
+      --bg-panel-hover: #1f2937;
+      --border-color: #374151;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --text-dark: #6b7280;
+      
+      --color-primary: #7c3aed; /* Violet */
+      --color-primary-hover: #8b5cf6;
+      --color-success: #10b981; /* Emerald */
+      --color-error: #f43f5e; /* Rose */
+      --color-warn: #f59e0b; /* Amber */
+      --color-info: #3b82f6; /* Blue */
+      
+      --font-ui: 'Inter', -apple-system, sans-serif;
+      --font-code: 'Fira Code', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 14px;
+      line-height: 1.5;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Layout Structure */
+    header {
+      background-color: var(--bg-panel);
+      border-bottom: 1px solid var(--border-color);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+    }
+
+    .brand-container {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      background: linear-gradient(135deg, var(--color-primary), #ec4899);
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: bold;
+      font-size: 18px;
+    }
+
+    .brand-title h1 {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+    }
+
+    .brand-title p {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Service Status Indicators */
+    .status-bar {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      padding: 4px 10px;
+      border-radius: 9999px;
+      border: 1px solid var(--border-color);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--text-dark);
+      box-shadow: 0 0 8px rgba(0,0,0,0.5);
+    }
+
+    .status-dot.online {
+      background-color: var(--color-success);
+      box-shadow: 0 0 8px var(--color-success);
+      animation: pulse 2s infinite;
+    }
+    
+    .status-dot.offline {
+      background-color: var(--color-error);
+      box-shadow: 0 0 8px var(--color-error);
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.05); opacity: 1; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+
+    /* Main Workspace */
+    .workspace {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* Left Panel: Request Builder (Postman Mimic) */
+    .client-panel {
+      flex: 1.2;
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-base);
+    }
+
+    /* Right Panel: Database Visualizer */
+    .monitor-panel {
+      flex: 1.8;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-panel);
+    }
+
+    /* Tabs Component */
+    .tab-header {
+      display: flex;
+      background-color: rgba(0, 0, 0, 0.2);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .tab-btn {
+      padding: 12px 20px;
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      position: relative;
+      transition: all 0.2s;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-main);
+      background-color: rgba(255, 255, 255, 0.02);
+    }
+
+    .tab-btn.active {
+      color: var(--text-main);
+      background-color: var(--bg-base);
+    }
+
+    .tab-btn.active::after {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background-color: var(--color-primary);
+    }
+
+    /* Content Panes */
+    .tab-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 20px;
+      gap: 16px;
+    }
+
+    .pane {
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+      height: 100%;
+    }
+
+    .pane.active {
+      display: flex;
+    }
+
+    /* Form Elements */
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .url-bar {
+      display: flex;
+      gap: 8px;
+    }
+
+    select, input, textarea {
+      background-color: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-family: var(--font-ui);
+      font-size: 13px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    select:focus, input:focus, textarea:focus {
+      outline: none;
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.2);
+    }
+
+    select {
+      cursor: pointer;
+    }
+
+    .method-select {
+      width: 90px;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    .method-select[data-method="GET"] { color: var(--color-success); }
+    .method-select[data-method="POST"] { color: var(--color-warn); }
+    .method-select[data-method="PUT"] { color: var(--color-primary); }
+    .method-select[data-method="DELETE"] { color: var(--color-error); }
+
+    /* Fullscreen Mode styling for Architecture visualization */
+    #pane-arch:fullscreen, #pane-arch.fullscreen-mode, #pane-arch.fallback-fullscreen {
+      background-color: #0b0f19 !important;
+      padding: 24px !important;
+      box-sizing: border-box !important;
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 16px !important;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    #pane-arch.fallback-fullscreen {
+      position: fixed !important;
+      top: 0 !important;
+      left: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      z-index: 9999 !important;
+    }
+
+    #pane-arch:fullscreen #arch-columns, #pane-arch.fullscreen-mode #arch-columns, #pane-arch.fallback-fullscreen #arch-columns {
+      min-height: auto !important;
+      height: calc(100% - 48px) !important;
+      grid-template-columns: 1.5fr 1fr !important;
+    }
+
+    #pane-arch:fullscreen #arch-svg, #pane-arch.fullscreen-mode #arch-svg, #pane-arch.fallback-fullscreen #arch-svg {
+      max-height: none !important;
+      height: 100% !important;
+    }
+
+    .url-input {
+      flex: 1;
+      font-family: var(--font-code);
+    }
+
+    .send-btn {
+      background-color: var(--color-primary);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 20px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: background-color 0.2s, transform 0.1s;
+    }
+
+    .send-btn:hover {
+      background-color: var(--color-primary-hover);
+    }
+
+    .send-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Template Dropdown selector */
+    .template-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(255, 255, 255, 0.02);
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+    }
+
+    .template-select {
+      flex: 1;
+      font-size: 12px;
+      padding: 6px 10px;
+    }
+
+    /* Textareas for queries / json */
+    .editor-textarea {
+      font-family: var(--font-code);
+      resize: vertical;
+      min-height: 150px;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    /* Response Section */
+    .response-container {
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      overflow: hidden;
+      min-height: 250px;
+    }
+
+    .response-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 20px;
+      background: rgba(0, 0, 0, 0.1);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .response-meta {
+      display: flex;
+      gap: 16px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .meta-value {
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .meta-value.status-success {
+      color: var(--color-success);
+    }
+
+    .meta-value.status-error {
+      color: var(--color-error);
+    }
+
+    .response-body {
+      flex: 1;
+      overflow: auto;
+      padding: 16px;
+      background-color: #060913;
+      font-family: var(--font-code);
+      font-size: 12px;
+      white-space: pre-wrap;
+    }
+
+    /* Database Visualizer Panel elements */
+    .monitor-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 20px;
+      background-color: rgba(0, 0, 0, 0.2);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .monitor-title {
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .monitor-controls {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-label input {
+      cursor: pointer;
+    }
+
+    .refresh-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+
+    .refresh-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: var(--text-muted);
+    }
+
+    .refresh-btn i {
+      transition: transform 0.3s ease;
+    }
+
+    .refresh-btn.spinning i {
+      transform: rotate(360deg);
+    }
+
+    /* SVG Node & Link styles */
+    .node-circle {
+      transition: all 0.3s;
+    }
+    .node-circle:hover {
+      stroke-width: 3px;
+      filter: drop-shadow(0 0 6px var(--color-primary-hover));
+    }
+    .link-line {
+      stroke: #374151;
+      stroke-width: 2px;
+      fill: none;
+      transition: stroke 0.3s, stroke-width 0.3s, filter 0.3s;
+    }
+    .link-line.active-grpc {
+      stroke: var(--color-primary);
+      stroke-width: 3px;
+      filter: drop-shadow(0 0 4px var(--color-primary));
+    }
+    .link-line.active-http {
+      stroke: var(--color-success);
+      stroke-width: 3px;
+      filter: drop-shadow(0 0 4px var(--color-success));
+    }
+    .link-line.active-kafka {
+      stroke: var(--color-warn);
+      stroke-dasharray: 5, 5;
+      stroke-width: 3px;
+      animation: dash 1s linear infinite;
+      filter: drop-shadow(0 0 4px var(--color-warn));
+    }
+    .link-line.active-fail {
+      stroke: var(--color-error);
+      stroke-width: 3px;
+      filter: drop-shadow(0 0 4px var(--color-error));
+    }
+    @keyframes dash {
+      to {
+        stroke-dashoffset: -20;
+      }
+    }
+
+    /* Database state container grid */
+    .monitor-grid {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      gap: 16px;
+      overflow-y: auto;
+    }
+
+    .db-section {
+      background-color: rgba(255, 255, 255, 0.01);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 180px;
+    }
+
+    .db-section-header {
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.02);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .db-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .db-count {
+      background-color: var(--color-primary);
+      color: white;
+      font-size: 10px;
+      font-weight: bold;
+      padding: 2px 6px;
+      border-radius: 10px;
+    }
+
+    .db-table-wrapper {
+      flex: 1;
+      overflow: auto;
+      max-height: 250px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 12px;
+    }
+
+    th, td {
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    th {
+      font-weight: 600;
+      color: var(--text-muted);
+      background-color: rgba(0, 0, 0, 0.15);
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    tr:hover td {
+      background-color: rgba(255, 255, 255, 0.01);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .badge-pending {
+      background-color: rgba(245, 158, 11, 0.15);
+      color: var(--color-warn);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+
+    .badge-completed {
+      background-color: rgba(16, 185, 129, 0.15);
+      color: var(--color-success);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .badge-failed {
+      background-color: rgba(244, 63, 94, 0.15);
+      color: var(--color-error);
+      border: 1px solid rgba(244, 63, 94, 0.3);
+    }
+
+    /* JSON syntax highlighting styles */
+    .json-key { color: #f43f5e; font-weight: bold; }
+    .json-string { color: #10b981; }
+    .json-number { color: #3b82f6; }
+    .json-boolean { color: #f59e0b; }
+    .json-null { color: #6b7280; }
+
+    /* Autocomplete & Suggestion UI */
+    .suggestions-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+      margin-bottom: 2px;
+    }
+
+    .suggestion-chip {
+      background-color: rgba(124, 58, 237, 0.08);
+      border: 1px solid rgba(124, 58, 237, 0.3);
+      color: #c084fc;
+      border-radius: 4px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-family: var(--font-code);
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .suggestion-chip:hover {
+      background-color: rgba(124, 58, 237, 0.2);
+      border-color: rgba(124, 58, 237, 0.6);
+      color: #f3f4f6;
+      transform: translateY(-1px);
+    }
+
+    .suggestion-chip.endpoint {
+      background-color: rgba(16, 185, 129, 0.08);
+      border-color: rgba(16, 185, 129, 0.3);
+      color: #34d399;
+    }
+
+    .suggestion-chip.endpoint:hover {
+      background-color: rgba(16, 185, 129, 0.2);
+      border-color: rgba(16, 185, 129, 0.6);
+    }
+
+    /* Floating Autocomplete Dropdown */
+    .autocomplete-list {
+      position: absolute;
+      background-color: #111827;
+      border: 1px solid #374151;
+      border-radius: 6px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+      z-index: 9999;
+      max-height: 180px;
+      overflow-y: auto;
+      min-width: 220px;
+      display: none;
+    }
+
+    .autocomplete-option {
+      padding: 6px 12px;
+      cursor: pointer;
+      font-family: var(--font-code);
+      font-size: 11px;
+      color: #9ca3af;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+    }
+
+    .autocomplete-option:hover, .autocomplete-option.selected {
+      background-color: #1f2937;
+      color: #f3f4f6;
+    }
+
+    .option-label {
+      font-weight: 500;
+    }
+
+    .option-meta {
+      font-size: 9px;
+      color: #6b7280;
+      text-transform: uppercase;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header bar -->
+  <header>
+    <div class="brand-container">
+      <div class="brand-logo">e</div>
+      <div class="brand-title">
+        <h1>Microservices E-Commerce</h1>
+        <p>API Gateway & Saga Orchestrator Console</p>
+      </div>
+    </div>
+    
+    <!-- Microservice Pinger -->
+    <div class="status-bar">
+      <div class="status-badge">
+        <div class="status-dot online" id="status-gateway"></div>
+        <span>Gateway (HTTP)</span>
+      </div>
+      <div class="status-badge">
+        <div class="status-dot" id="status-users"></div>
+        <span>Users Svc (gRPC)</span>
+      </div>
+      <div class="status-badge">
+        <div class="status-dot" id="status-products"></div>
+        <span>Products Svc (gRPC)</span>
+      </div>
+      <div class="status-badge">
+        <div class="status-dot" id="status-orders"></div>
+        <span>Orders Svc (gRPC)</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Grid Workspace -->
+  <div class="workspace">
+    
+    <!-- LEFT PANEL: Postman Mock client -->
+    <div class="client-panel">
+      <!-- Tabs (REST vs GraphQL) -->
+      <div class="tab-header">
+        <button class="tab-btn active" onclick="switchTab('rest')">
+          <i data-lucide="send" style="width: 14px; height: 14px;"></i> REST API
+        </button>
+        <button class="tab-btn" onclick="switchTab('graphql')">
+          <i data-lucide="shuffle" style="width: 14px; height: 14px;"></i> GraphQL Endpoint
+        </button>
+        <button class="tab-btn" onclick="switchTab('grpc')">
+          <i data-lucide="cpu" style="width: 14px; height: 14px;"></i> gRPC Client
+        </button>
+        <button class="tab-btn" onclick="switchTab('arch'); selectSagaFlow('success');">
+          <i data-lucide="network" style="width: 14px; height: 14px;"></i> Architecture
+        </button>
+      </div>
+
+      <!-- Tab Panes Container -->
+      <div class="tab-content">
+        <!-- REST Pane -->
+        <div class="pane active" id="pane-rest">
+          <div class="template-bar">
+            <i data-lucide="list-filter" style="width: 16px; height: 16px; color: var(--text-muted);"></i>
+            <label for="rest-templates" style="display: none;"></label>
+            <select class="template-select" id="rest-templates" onchange="loadRestTemplate(this.value)">
+              <option value="">-- Choose a pre-configured REST request --</option>
+              <option value="get-users">[GET] List All Users</option>
+              <option value="get-products">[GET] List All Products</option>
+              <option value="get-orders">[GET] List All Orders</option>
+              <option value="get-user-1">[GET] View User: Alice (usr_1)</option>
+              <option value="create-user">[POST] Create New User</option>
+              <option value="create-product">[POST] Create New Product</option>
+              <option value="create-order-success">[POST] Place Order (Successful Saga)</option>
+              <option value="create-order-fail-funds">[POST] Place Order (Saga Rollback: Out of Funds)</option>
+              <option value="create-order-fail-stock">[POST] Place Order (Saga Rollback: Out of Stock)</option>
+            </select>
+          </div>
+
+          <div class="url-bar">
+            <label for="rest-method" style="display: none;"></label>
+            <select class="method-select" id="rest-method" onchange="this.setAttribute('data-method', this.value); toggleRestBody();">
+              <option value="GET">GET</option>
+              <option value="POST">POST</option>
+              <option value="PUT">PUT</option>
+              <option value="DELETE">DELETE</option>
+            </select>
+            <label for="rest-url" style="display: none;"></label>
+            <input class="url-input" id="rest-url" type="text" value="http://localhost:3000/api/users">
+            <button class="send-btn" onclick="sendRestRequest()">
+              <span>Send</span> <i data-lucide="play" style="width: 14px; height: 14px;"></i>
+            </button>
+          </div>
+          <div class="suggestions-container" id="rest-url-suggestions">
+            <span class="suggestion-chip endpoint" onclick="quickInsertUrl('/api/users')">/api/users</span>
+            <span class="suggestion-chip endpoint" onclick="quickInsertUrl('/api/products')">/api/products</span>
+            <span class="suggestion-chip endpoint" onclick="quickInsertUrl('/api/orders')">/api/orders</span>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1.3fr; gap: 16px; margin-top: 4px;">
+            <div class="form-group">
+              <label for="rest-headers">Headers (JSON)</label>
+              <textarea class="editor-textarea" id="rest-headers" style="height: 120px; min-height: 120px;" placeholder='{&#10;  "Content-Type": "application/json"&#10;}'></textarea>
+            </div>
+            <div class="form-group" id="rest-body-container" style="display: none;">
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px;">
+                <label for="rest-body">Request Body (JSON)</label>
+                <div class="suggestions-container" style="margin: 0; gap: 4px;">
+                  <span class="suggestion-chip" onclick="insertAtCursor('rest-body', '&quot;userId&quot;: &quot;usr_1&quot;')">userId</span>
+                  <span class="suggestion-chip" onclick="insertAtCursor('rest-body', '&quot;productId&quot;: &quot;prd_1&quot;')">productId</span>
+                  <span class="suggestion-chip" onclick="insertAtCursor('rest-body', '&quot;quantity&quot;: 1')">quantity</span>
+                  <span class="suggestion-chip" onclick="insertAtCursor('rest-body', '&quot;name&quot;: &quot;New Product&quot;, &quot;price&quot;: 99.9, &quot;stock&quot;: 50')">product</span>
+                  <span class="suggestion-chip" onclick="insertAtCursor('rest-body', '&quot;name&quot;: &quot;New User&quot;, &quot;email&quot;: &quot;new@user.com&quot;, &quot;balance&quot;: 500')">user</span>
+                </div>
+              </div>
+              <textarea class="editor-textarea" id="rest-body" style="height: 120px; min-height: 120px;" placeholder="{}"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- GraphQL Pane -->
+        <div class="pane" id="pane-graphql">
+          <div class="template-bar">
+            <i data-lucide="list-filter" style="width: 16px; height: 16px; color: var(--text-muted);"></i>
+            <label for="graphql-templates" style="display: none;"></label>
+            <select class="template-select" id="graphql-templates" onchange="loadGraphQLTemplate(this.value)">
+              <option value="">-- Choose a pre-configured GraphQL request --</option>
+              <option value="query-users-products">[Query] Get All Users and Products (Parallel Fetch)</option>
+              <option value="query-orders">[Query] Fetch Order History</option>
+              <option value="mutation-create-user">[Mutation] Add New User Account</option>
+              <option value="mutation-create-order">[Mutation] Execute Order Creation (Saga)</option>
+            </select>
+          </div>
+
+          <div class="url-bar">
+            <input class="url-input" id="graphql-url" type="text" value="http://localhost:3000/graphql">
+            <button class="send-btn" onclick="sendGraphQLRequest()">
+              <span>Execute</span> <i data-lucide="play" style="width: 14px; height: 14px;"></i>
+            </button>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 16px; margin-top: 4px; flex: 1;">
+            <div class="form-group" style="display: flex; flex-direction: column;">
+              <label for="graphql-headers">Headers (JSON)</label>
+              <textarea class="editor-textarea" id="graphql-headers" style="flex: 1; min-height: 180px;" placeholder='{&#10;  "Content-Type": "application/json"&#10;}'></textarea>
+            </div>
+            <div class="form-group" style="display: flex; flex-direction: column; flex: 1;">
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; margin-bottom: 2px;">
+                <label for="graphql-query">GraphQL Query / Mutation</label>
+                <div class="suggestions-container" style="margin: 0; gap: 4px;">
+                  <span class="suggestion-chip" onclick="insertAtCursor('graphql-query', 'users {\n    id\n    name\n    balance\n  }')">users</span>
+                  <span class="suggestion-chip" onclick="insertAtCursor('graphql-query', 'products {\n    id\n    name\n    price\n    stock\n  }')">products</span>
+                  <span class="suggestion-chip" onclick="insertAtCursor('graphql-query', 'orders {\n    id\n    status\n  }')">orders</span>
+                  <span class="suggestion-chip" onclick="insertAtCursor('graphql-query', 'createUser(name: &quot;&quot;, email: &quot;&quot;, balance: 0.0) {\n    id\n  }')">createUser</span>
+                  <span class="suggestion-chip" onclick="insertAtCursor('graphql-query', 'createOrder(userId: &quot;&quot;, productId: &quot;&quot;, quantity: 1) {\n    id\n  }')">createOrder</span>
+                </div>
+              </div>
+              <textarea class="editor-textarea" id="graphql-query" style="flex: 1; min-height: 180px;" placeholder="query { ... }"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- gRPC Pane -->
+        <div class="pane" id="pane-grpc">
+          <div class="template-bar">
+            <i data-lucide="box" style="width: 16px; height: 16px; color: var(--text-muted);"></i>
+            <label for="grpc-service" style="display: none;"></label>
+            <select class="template-select" id="grpc-service" onchange="loadGrpcService(this.value)" style="width: 140px; flex: none;">
+              <option value="user">UserService</option>
+              <option value="product">ProductService</option>
+              <option value="order">OrderService</option>
+            </select>
+            <label for="grpc-method" style="display: none;"></label>
+            <select class="template-select" id="grpc-method" onchange="loadGrpcMethodTemplate(this.value)">
+              <!-- Loaded dynamically -->
+            </select>
+            <button class="send-btn" onclick="sendGrpcRequest()" style="flex: none;">
+              <span>Invoke RPC</span> <i data-lucide="play" style="width: 14px; height: 14px;"></i>
+            </button>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; flex: 1; min-height: 200px;">
+            <!-- Left: payload editor -->
+            <div class="form-group" style="display: flex; flex-direction: column; height: 100%;">
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; margin-bottom: 2px;">
+                <label for="grpc-payload">Request Message (JSON)</label>
+                <div class="suggestions-container" style="margin: 0; gap: 4px;">
+                  <span class="suggestion-chip" onclick="insertAtCursor('grpc-payload', '&quot;userId&quot;: &quot;usr_1&quot;')">userId</span>
+                  <span class="suggestion-chip" onclick="insertAtCursor('grpc-payload', '&quot;productId&quot;: &quot;prd_1&quot;')">productId</span>
+                  <span class="suggestion-chip" onclick="insertAtCursor('grpc-payload', '&quot;quantity&quot;: 1')">quantity</span>
+                  <span class="suggestion-chip" onclick="insertAtCursor('grpc-payload', '&quot;name&quot;: &quot;Name&quot;, &quot;price&quot;: 10, &quot;stock&quot;: 5')">product</span>
+                  <span class="suggestion-chip" onclick="insertAtCursor('grpc-payload', '&quot;name&quot;: &quot;User&quot;, &quot;email&quot;: &quot;a@b.com&quot;, &quot;balance&quot;: 100')">user</span>
+                </div>
+              </div>
+              <textarea class="editor-textarea" id="grpc-payload" style="flex: 1; height: 100%; min-height: 180px;" placeholder="{}"></textarea>
+            </div>
+            <!-- Right: proto file viewer -->
+            <div class="form-group" style="display: flex; flex-direction: column; height: 100%;">
+              <label>Service Contract (.proto)</label>
+              <div id="grpc-proto-viewer" style="flex: 1; font-family: var(--font-code); font-size: 11px; padding: 12px; border: 1px solid var(--border-color); border-radius: 6px; background: #060913; overflow: auto; white-space: pre-wrap; color: #a5b4fc; max-height: 250px;">Loading proto definition...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Architecture Pane -->
+        <div class="pane" id="pane-arch" style="flex: 1; flex-direction: column; gap: 12px; height: 100%; position: relative;">
+          <!-- Pane Header with Fullscreen Toggle -->
+          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 8px; margin-bottom: 4px;">
+            <div style="font-size: 13px; font-weight: 600; color: var(--text-main); display: flex; align-items: center; gap: 8px;">
+              <i data-lucide="network" style="width: 16px; height: 16px; color: var(--color-primary);"></i> System Topology & Saga Walkthrough
+            </div>
+            <button class="refresh-btn" id="btn-arch-fullscreen" onclick="toggleArchFullscreen()" style="padding: 4px 8px; font-size: 11px; display: flex; align-items: center; gap: 6px;">
+              <i data-lucide="maximize" id="arch-fs-icon" style="width: 14px; height: 14px;"></i> <span id="arch-fs-text">Fullscreen</span>
+            </button>
+          </div>
+
+          <div id="arch-columns" style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; flex: 1; overflow: hidden; min-height: 380px;">
+            
+            <!-- Left Column: Interactive Topology -->
+            <div style="display: flex; flex-direction: column; gap: 12px; height: 100%;">
+              <div style="flex: 1; position: relative;">
+                <svg id="arch-svg" viewBox="0 0 560 380" style="width: 100%; height: 100%; max-height: 360px; background: rgba(0,0,0,0.15); border-radius: 8px; border: 1px solid var(--border-color);">
+                  <!-- Defs for markers/glows -->
+                  <defs>
+                    <marker id="arrow" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 0 L 10 5 L 0 10 z" fill="#374151" />
+                    </marker>
+                    <marker id="arrow-green" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--color-success)" />
+                    </marker>
+                    <marker id="arrow-violet" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--color-primary)" />
+                    </marker>
+                    <marker id="arrow-amber" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--color-warn)" />
+                    </marker>
+                    <marker id="arrow-red" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--color-error)" />
+                    </marker>
+                  </defs>
+
+                  <!-- Connectors -->
+                  <!-- Client <-> Gateway -->
+                  <path id="link-client-gateway" d="M 50 190 L 180 190" class="link-line" marker-end="url(#arrow)" />
+                  <path id="link-gateway-client" d="M 180 210 L 50 210" class="link-line" marker-end="url(#arrow)" />
+
+                  <!-- Gateway -> Services (gRPC) -->
+                  <path id="link-gateway-order" d="M 180 200 L 330 80" class="link-line" marker-end="url(#arrow)" />
+                  <path id="link-gateway-user" d="M 180 200 L 330 200" class="link-line" marker-end="url(#arrow)" />
+                  <path id="link-gateway-product" d="M 180 200 L 330 320" class="link-line" marker-end="url(#arrow)" />
+
+                  <!-- Services <-> Kafka -->
+                  <path id="link-order-kafka" d="M 330 80 L 480 200" class="link-line" marker-end="url(#arrow)" />
+                  <path id="link-kafka-order" d="M 480 200 L 330 80" class="link-line" marker-end="url(#arrow)" />
+                  
+                  <path id="link-user-kafka" d="M 330 200 L 480 200" class="link-line" marker-end="url(#arrow)" />
+                  <path id="link-kafka-user" d="M 480 200 L 330 200" class="link-line" marker-end="url(#arrow)" />
+                  
+                  <path id="link-product-kafka" d="M 330 320 L 480 200" class="link-line" marker-end="url(#arrow)" />
+                  <path id="link-kafka-product" d="M 480 200 L 330 320" class="link-line" marker-end="url(#arrow)" />
+
+                  <!-- Nodes -->
+                  <!-- Client -->
+                  <g class="node-group" onclick="inspectNode('client')" onmouseover="inspectNode('client')" style="cursor: pointer;">
+                    <circle cx="50" cy="200" r="26" fill="#1f2937" stroke="#374151" stroke-width="2" class="node-circle" />
+                    <text x="50" y="204" fill="var(--text-main)" font-size="9" font-weight="bold" text-anchor="middle">Client</text>
+                  </g>
+
+                  <!-- Gateway -->
+                  <g class="node-group" onclick="inspectNode('gateway')" onmouseover="inspectNode('gateway')" style="cursor: pointer;">
+                    <circle cx="180" cy="200" r="30" fill="#111827" stroke="var(--color-success)" stroke-width="2" class="node-circle" style="filter: drop-shadow(0 0 4px rgba(16, 185, 129, 0.2));" />
+                    <text x="180" y="198" fill="var(--text-main)" font-size="10" font-weight="bold" text-anchor="middle">API</text>
+                    <text x="180" y="209" fill="var(--text-main)" font-size="8" text-anchor="middle">Gateway</text>
+                  </g>
+
+                  <!-- Order Service -->
+                  <g class="node-group" onclick="inspectNode('orderService')" onmouseover="inspectNode('orderService')" style="cursor: pointer;">
+                    <circle cx="330" cy="80" r="28" fill="#111827" stroke="var(--color-primary)" stroke-width="2" class="node-circle" />
+                    <text x="330" y="78" fill="var(--text-main)" font-size="9" font-weight="bold" text-anchor="middle">Order Svc</text>
+                    <text x="330" y="89" fill="var(--text-muted)" font-size="8" text-anchor="middle">(Saga)</text>
+                  </g>
+
+                  <!-- User Service -->
+                  <g class="node-group" onclick="inspectNode('userService')" onmouseover="inspectNode('userService')" style="cursor: pointer;">
+                    <circle cx="330" cy="200" r="28" fill="#111827" stroke="var(--color-info)" stroke-width="2" class="node-circle" style="filter: drop-shadow(0 0 4px rgba(59, 130, 246, 0.2));" />
+                    <text x="330" y="198" fill="var(--text-main)" font-size="9" font-weight="bold" text-anchor="middle">User Svc</text>
+                    <text x="330" y="209" fill="var(--text-muted)" font-size="8" text-anchor="middle">(Payment)</text>
+                  </g>
+
+                  <!-- Product Service -->
+                  <g class="node-group" onclick="inspectNode('productService')" onmouseover="inspectNode('productService')" style="cursor: pointer;">
+                    <circle cx="330" cy="320" r="28" fill="#111827" stroke="var(--color-warn)" stroke-width="2" class="node-circle" />
+                    <text x="330" y="318" fill="var(--text-main)" font-size="9" font-weight="bold" text-anchor="middle">Product Svc</text>
+                    <text x="330" y="329" fill="var(--text-muted)" font-size="8" text-anchor="middle">(Stock)</text>
+                  </g>
+
+                  <!-- Kafka -->
+                  <g class="node-group" onclick="inspectNode('kafka')" onmouseover="inspectNode('kafka')" style="cursor: pointer;">
+                    <circle cx="480" cy="200" r="30" fill="#1f2937" stroke="#ec4899" stroke-width="2" class="node-circle" style="filter: drop-shadow(0 0 4px rgba(236, 72, 153, 0.2));" />
+                    <text x="480" y="198" fill="var(--text-main)" font-size="10" font-weight="bold" text-anchor="middle">Kafka</text>
+                    <text x="480" y="209" fill="var(--text-muted)" font-size="8" text-anchor="middle">KRaft Bus</text>
+                  </g>
+                </svg>
+              </div>
+
+              <!-- Node details inspector card -->
+              <div id="inspector-panel" style="background: rgba(0, 0, 0, 0.15); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 16px; min-height: 110px;">
+                <div style="font-weight: 600; font-size: 13px; color: var(--color-primary); margin-bottom: 4px; display: flex; align-items: center; gap: 8px;">
+                  <i data-lucide="info" style="width: 14px; height: 14px;"></i>
+                  <span id="inspect-title">System Node Inspector</span>
+                </div>
+                <div style="font-size: 11px; margin-bottom: 6px; display: flex; gap: 12px; color: var(--text-muted);">
+                  <div>Protocol: <span id="inspect-protocol" style="font-weight:600; color:var(--text-main);">--</span></div>
+                  <div>Port/Address: <span id="inspect-port" style="font-weight:600; color:var(--text-main);">--</span></div>
+                </div>
+                <p id="inspect-desc" style="font-size: 12px; color: var(--text-muted);">Hover over or click any node in the topology graph to inspect its technical details, port bindings, and architectural responsibilities in the microservice topology.</p>
+              </div>
+            </div>
+
+            <!-- Right Column: Saga step walkthrough -->
+            <div style="display: flex; flex-direction: column; gap: 12px; height: 100%;">
+              <!-- Flow Selector Tabs -->
+              <div style="display: flex; background: rgba(0,0,0,0.2); padding: 4px; border-radius: 6px; border: 1px solid var(--border-color);">
+                <button class="tab-btn active" id="btn-flow-success" onclick="selectSagaFlow('success')" style="flex: 1; padding: 6px 12px; font-size: 12px; border-radius: 4px; justify-content: center; border: none; background: none; cursor: pointer; display: flex; align-items: center; gap: 8px;">
+                  <i data-lucide="check-circle" style="width: 14px; height: 14px; color: var(--color-success);"></i> Success Saga Flow
+                </button>
+                <button class="tab-btn" id="btn-flow-fail" onclick="selectSagaFlow('fail')" style="flex: 1; padding: 6px 12px; font-size: 12px; border-radius: 4px; justify-content: center; border: none; background: none; cursor: pointer; display: flex; align-items: center; gap: 8px;">
+                  <i data-lucide="x-circle" style="width: 14px; height: 14px; color: var(--color-error);"></i> Failed Saga (Compensation)
+                </button>
+              </div>
+
+              <!-- Walkthrough Panel Card -->
+              <div style="background: rgba(255, 255, 255, 0.01); border: 1px solid var(--border-color); border-radius: 8px; padding: 16px; flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 250px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <div style="font-size: 11px; font-weight: 600; color: var(--color-success); text-transform: uppercase; letter-spacing: 0.05em;" id="saga-flow-label">SUCCESS SAGA FLOW</div>
+                  <div style="font-size: 11px; color: var(--text-muted);" id="saga-step-indicator">Step 1 of 5</div>
+                </div>
+
+                <!-- Title & Description of current step -->
+                <div style="display: flex; flex-direction: column; gap: 4px;">
+                  <h3 style="font-size: 14px; font-weight: 600;" id="saga-step-title">1. Checkout Request</h3>
+                  <p style="font-size: 12px; color: var(--text-muted); line-height: 1.5; min-height: 54px;" id="saga-step-desc">Loading step description...</p>
+                </div>
+
+                <!-- Terminal-like Console Payload -->
+                <div style="display: flex; flex-direction: column; gap: 4px; flex: 1; min-height: 90px;">
+                  <div style="font-size: 10px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Event Payload / Logs</div>
+                  <pre id="saga-step-payload" style="flex: 1; font-family: var(--font-code); font-size: 10px; background: #060913; border: 1px solid var(--border-color); border-radius: 6px; padding: 8px 12px; overflow: auto; color: var(--color-success); white-space: pre-wrap;">Payload details...</pre>
+                </div>
+
+                <!-- Player Controls -->
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
+                  <button class="refresh-btn" onclick="prevSagaStep()">
+                    <i data-lucide="chevron-left" style="width: 14px; height: 14px;"></i> <span>Back</span>
+                  </button>
+                  <button class="send-btn" onclick="nextSagaStep()" style="padding: 6px 16px; font-size: 12px;" id="btn-next-step">
+                    <span>Next Step</span> <i data-lucide="chevron-right" style="width: 14px; height: 14px;"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- Shared Response Viewer -->
+      <div class="response-container">
+        <div class="response-header">
+          <div class="response-title" style="font-weight: 600; font-size: 13px;">Response Viewer</div>
+          <div class="response-meta">
+            <div>Status: <span id="res-status" class="meta-value">--</span></div>
+            <div>Time: <span id="res-time" class="meta-value">--</span></div>
+          </div>
+        </div>
+        <div class="response-body" id="res-body">Click "Send" or "Execute" to run an API transaction.</div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL: Live DB State Monitor -->
+    <div class="monitor-panel">
+      <div class="monitor-header">
+        <div class="monitor-title">
+          <i data-lucide="database" style="width: 16px; height: 16px; color: var(--color-primary);"></i>
+          <span>Real-time Database Monitor</span>
+        </div>
+        <div class="monitor-controls">
+          <label class="checkbox-label">
+            <input type="checkbox" id="auto-refresh" checked onchange="toggleAutoRefresh(this.checked)">
+            <span>Auto-Refresh (2s)</span>
+          </label>
+          <button class="refresh-btn" id="manual-refresh" onclick="refreshDatabaseState()">
+            <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i>
+            <span>Sync DBs</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="monitor-grid">
+        
+        <!-- Users Table Card -->
+        <div class="db-section">
+          <div class="db-section-header">
+            <div class="db-title">
+              <i data-lucide="users" style="width: 14px; height: 14px; color: var(--color-info);"></i>
+              <span>Users ledger (user.db)</span>
+            </div>
+            <div class="db-count" id="count-users">0</div>
+          </div>
+          <div class="db-table-wrapper">
+            <table id="table-users">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Balance</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td colspan="4" style="color: var(--text-dark); text-align: center;">Loading user records...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Products Table Card -->
+        <div class="db-section">
+          <div class="db-section-header">
+            <div class="db-title">
+              <i data-lucide="shopping-bag" style="width: 14px; height: 14px; color: var(--color-warn);"></i>
+              <span>Products stock (product.db)</span>
+            </div>
+            <div class="db-count" id="count-products">0</div>
+          </div>
+          <div class="db-table-wrapper">
+            <table id="table-products">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Name</th>
+                  <th>Price</th>
+                  <th>In Stock</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td colspan="4" style="color: var(--text-dark); text-align: center;">Loading product records...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Orders Table Card -->
+        <div class="db-section" style="flex: 1;">
+          <div class="db-section-header">
+            <div class="db-title">
+              <i data-lucide="shopping-cart" style="width: 14px; height: 14px; color: #ec4899;"></i>
+              <span>Saga Transaction Ledger (order.db)</span>
+            </div>
+            <div class="db-count" id="count-orders">0</div>
+          </div>
+          <div class="db-table-wrapper" style="max-height: none;">
+            <table id="table-orders">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>User</th>
+                  <th>Product</th>
+                  <th>Qty</th>
+                  <th>Total</th>
+                  <th>Billing Status</th>
+                  <th>Stock Status</th>
+                  <th>Saga Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td colspan="8" style="color: var(--text-dark); text-align: center;">Loading order records...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // Initialize icons
+    lucide.createIcons();
+
+    // App state
+    let activeTab = 'rest';
+    let autoRefreshInterval = null;
+
+    // Preloaded Templates Definition
+    const restTemplates = {
+      'get-users': {
+        method: 'GET',
+        url: '/api/users',
+        body: ''
+      },
+      'get-products': {
+        method: 'GET',
+        url: '/api/products',
+        body: ''
+      },
+      'get-orders': {
+        method: 'GET',
+        url: '/api/orders',
+        body: ''
+      },
+      'get-user-1': {
+        method: 'GET',
+        url: '/api/users/usr_1',
+        body: ''
+      },
+      'create-user': {
+        method: 'POST',
+        url: '/api/users',
+        body: JSON.stringify({
+          name: "Bob Smith",
+          email: "bob.smith@example.com",
+          balance: 200.00
+        }, null, 2)
+      },
+      'create-product': {
+        method: 'POST',
+        url: '/api/products',
+        body: JSON.stringify({
+          name: "Developer Noise-Cancelling Headphones",
+          price: 150.00,
+          stock: 40
+        }, null, 2)
+      },
+      'create-order-success': {
+        method: 'POST',
+        url: '/api/orders',
+        body: JSON.stringify({
+          userId: "usr_1", // Alice (1000 balance)
+          productId: "prd_1", // Mouse (49.99 price, stock: 100)
+          quantity: 2
+        }, null, 2)
+      },
+      'create-order-fail-funds': {
+        method: 'POST',
+        url: '/api/orders',
+        body: JSON.stringify({
+          userId: "usr_2", // Bob (50 balance)
+          productId: "prd_3", // Ultrawide Monitor (349.99 price)
+          quantity: 1
+        }, null, 2)
+      },
+      'create-order-fail-stock': {
+        method: 'POST',
+        url: '/api/orders',
+        body: JSON.stringify({
+          userId: "usr_1", // Alice (1000 balance)
+          productId: "prd_2", // Mechanical Keyboard (5 stock left)
+          quantity: 10 // Requesting more than stock
+        }, null, 2)
+      }
+    };
+
+    const graphqlTemplates = {
+      'query-users-products': `query {
+  users {
+    id
+    name
+    balance
+  }
+  products {
+    id
+    name
+    stock
+    price
+  }
+}`,
+      'query-orders': `query {
+  orders {
+    id
+    userId
+    productId
+    quantity
+    totalPrice
+    status
+    paymentStatus
+    inventoryStatus
+  }
+}`,
+      'mutation-create-user': `mutation {
+  createUser(
+    name: "Charlie Brown",
+    email: "charlie@example.com",
+    balance: 500.0
+  ) {
+    id
+    name
+    email
+    balance
+  }
+}`,
+      'mutation-create-order': `mutation {
+  createOrder(
+    userId: "usr_1",
+    productId: "prd_1",
+    quantity: 1
+  ) {
+    id
+    totalPrice
+    status
+  }
+}`
+    };
+
+    // Client tab switcher
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.pane').forEach(pane => pane.classList.remove('active'));
+      
+      const targetBtn = Array.from(document.querySelectorAll('.tab-btn')).find(btn => 
+        btn.textContent.toLowerCase().includes(tab)
+      );
+      if (targetBtn) targetBtn.classList.add('active');
+      document.getElementById(`pane-${tab}`).classList.add('active');
+    }
+
+    // Toggle REST body container
+    function toggleRestBody() {
+      const method = document.getElementById('rest-method').value;
+      const bodyContainer = document.getElementById('rest-body-container');
+      if (method === 'POST' || method === 'PUT') {
+        bodyContainer.style.display = 'flex';
+      } else {
+        bodyContainer.style.display = 'none';
+      }
+    }
+
+    // Load template loaders
+    function loadRestTemplate(key) {
+      if (!key) return;
+      const template = restTemplates[key];
+      const methodSelect = document.getElementById('rest-method');
+      const urlInput = document.getElementById('rest-url');
+      const bodyTextarea = document.getElementById('rest-body');
+      
+      methodSelect.value = template.method;
+      methodSelect.setAttribute('data-method', template.method);
+      urlInput.value = window.location.origin + template.url;
+      bodyTextarea.value = template.body;
+      
+      toggleRestBody();
+    }
+
+    function loadGraphQLTemplate(key) {
+      if (!key) return;
+      document.getElementById('graphql-query').value = graphqlTemplates[key].trim();
+    }
+
+    // JSON syntax highlighting formatter
+    function syntaxHighlightJSON(json) {
+      if (typeof json !== 'string') {
+        json = JSON.stringify(json, undefined, 2);
+      }
+      json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g, function (match) {
+        let cls = 'json-number';
+        if (/^"/.test(match)) {
+          if (/:$/.test(match)) {
+            cls = 'json-key';
+          } else {
+            cls = 'json-string';
+          }
+        } else if (/true|false/.test(match)) {
+          cls = 'json-boolean';
+        } else if (/null/.test(match)) {
+          cls = 'json-null';
+        }
+        return '<span class="' + cls + '">' + match + '</span>';
+      });
+    }
+
+    // Perform REST Call
+    async function sendRestRequest() {
+      const method = document.getElementById('rest-method').value;
+      const url = document.getElementById('rest-url').value;
+      const bodyValue = document.getElementById('rest-body').value;
+      const headersValue = document.getElementById('rest-headers').value;
+      
+      const startTime = performance.now();
+      const statusSpan = document.getElementById('res-status');
+      const timeSpan = document.getElementById('res-time');
+      const bodyDiv = document.getElementById('res-body');
+
+      statusSpan.textContent = 'PENDING...';
+      statusSpan.className = 'meta-value';
+      bodyDiv.innerHTML = '<span style="color: var(--text-dark);">Executing request...</span>';
+
+      try {
+        const options = { method, headers: {} };
+        if (headersValue.trim() !== '') {
+          try {
+            options.headers = JSON.parse(headersValue);
+          } catch (e) {
+            statusSpan.textContent = 'BAD HEADERS';
+            statusSpan.className = 'meta-value status-error';
+            bodyDiv.innerHTML = `<span style="color: var(--color-error);">Invalid Headers JSON: ${e.message}</span>`;
+            return;
+          }
+        }
+        
+        if (!options.headers['Content-Type'] && !options.headers['content-type']) {
+          options.headers['Content-Type'] = 'application/json';
+        }
+
+        if (method === 'POST' || method === 'PUT') {
+          options.body = bodyValue;
+        }
+
+        const res = await fetch(url, options);
+        const data = await res.json();
+        const latency = Math.round(performance.now() - startTime);
+        
+        statusSpan.textContent = `${res.status} ${res.statusText}`;
+        if (res.ok) {
+          statusSpan.className = 'meta-value status-success';
+        } else {
+          statusSpan.className = 'meta-value status-error';
+        }
+        timeSpan.textContent = `${latency}ms`;
+        bodyDiv.innerHTML = syntaxHighlightJSON(data);
+        
+        // Instant sync data state on mutating writes
+        if (method === 'POST' || method === 'PUT' || method === 'DELETE') {
+          setTimeout(refreshDatabaseState, 800);
+        }
+      } catch (err) {
+        statusSpan.textContent = 'FAILED';
+        statusSpan.className = 'meta-value status-error';
+        timeSpan.textContent = 'N/A';
+        bodyDiv.innerHTML = `<span style="color: var(--color-error);">${err.message}</span>`;
+      }
+    }
+
+    // Perform GraphQL Call
+    async function sendGraphQLRequest() {
+      const query = document.getElementById('graphql-query').value;
+      const url = document.getElementById('graphql-url').value;
+      const headersValue = document.getElementById('graphql-headers').value;
+      const startTime = performance.now();
+      const statusSpan = document.getElementById('res-status');
+      const timeSpan = document.getElementById('res-time');
+      const bodyDiv = document.getElementById('res-body');
+
+      statusSpan.textContent = 'PENDING...';
+      statusSpan.className = 'meta-value';
+      bodyDiv.innerHTML = '<span style="color: var(--text-dark);">Executing GraphQL Query...</span>';
+
+      try {
+        const options = {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query })
+        };
+
+        if (headersValue.trim() !== '') {
+          try {
+            const parsedHeaders = JSON.parse(headersValue);
+            options.headers = { ...options.headers, ...parsedHeaders };
+          } catch (e) {
+            statusSpan.textContent = 'BAD HEADERS';
+            statusSpan.className = 'meta-value status-error';
+            bodyDiv.innerHTML = `<span style="color: var(--color-error);">Invalid Headers JSON: ${e.message}</span>`;
+            return;
+          }
+        }
+
+        const res = await fetch(url, options);
+        const data = await res.json();
+        const latency = Math.round(performance.now() - startTime);
+
+        statusSpan.textContent = `${res.status} ${res.statusText}`;
+        if (res.ok && !data.errors) {
+          statusSpan.className = 'meta-value status-success';
+        } else {
+          statusSpan.className = 'meta-value status-error';
+        }
+        timeSpan.textContent = `${latency}ms`;
+        bodyDiv.innerHTML = syntaxHighlightJSON(data);
+
+        // Instant sync data state if we did a mutation
+        if (query.trim().startsWith('mutation')) {
+          setTimeout(refreshDatabaseState, 800);
+        }
+      } catch (err) {
+        statusSpan.textContent = 'FAILED';
+        statusSpan.className = 'meta-value status-error';
+        timeSpan.textContent = 'N/A';
+        bodyDiv.innerHTML = `<span style="color: var(--color-error);">${err.message}</span>`;
+      }
+    }
+
+    // Render Status Badges
+    function getStatusBadge(status) {
+      let cls = 'badge-pending';
+      if (status === 'COMPLETED' || status === 'SUCCESS') cls = 'badge-completed';
+      if (status === 'FAILED') cls = 'badge-failed';
+      return `<span class="badge ${cls}">${status}</span>`;
+    }
+
+    // Sync database grids
+    async function refreshDatabaseState() {
+      const refreshBtn = document.getElementById('manual-refresh');
+      refreshBtn.classList.add('spinning');
+      
+      const statusGateway = document.getElementById('status-gateway');
+      const statusUsers = document.getElementById('status-users');
+      const statusProducts = document.getElementById('status-products');
+      const statusOrders = document.getElementById('status-orders');
+
+      statusGateway.className = 'status-dot online';
+
+      try {
+        // 1. Fetch Users
+        let users = [];
+        try {
+          const userRes = await fetch('/api/users');
+          if (userRes.ok) {
+            users = await userRes.json();
+            statusUsers.className = 'status-dot online';
+          } else {
+            statusUsers.className = 'status-dot offline';
+          }
+        } catch (e) {
+          statusUsers.className = 'status-dot offline';
+        }
+
+        const userTbody = document.querySelector('#table-users tbody');
+        document.getElementById('count-users').textContent = users.length;
+        if (users.length > 0) {
+          userTbody.innerHTML = users.map(user => `
+            <tr>
+              <td><strong>${user.id}</strong></td>
+              <td>${user.name}</td>
+              <td style="color: var(--text-muted);">${user.email}</td>
+              <td style="font-weight: 600; color: var(--color-success);">$${user.balance.toFixed(2)}</td>
+            </tr>
+          `).join('');
+        } else {
+          userTbody.innerHTML = `<tr><td colspan="4" style="color: var(--text-dark); text-align: center;">No records found.</td></tr>`;
+        }
+
+        // 2. Fetch Products
+        let products = [];
+        try {
+          const productRes = await fetch('/api/products');
+          if (productRes.ok) {
+            products = await productRes.json();
+            statusProducts.className = 'status-dot online';
+          } else {
+            statusProducts.className = 'status-dot offline';
+          }
+        } catch (e) {
+          statusProducts.className = 'status-dot offline';
+        }
+
+        const productTbody = document.querySelector('#table-products tbody');
+        document.getElementById('count-products').textContent = products.length;
+        if (products.length > 0) {
+          productTbody.innerHTML = products.map(prod => `
+            <tr>
+              <td><strong>${prod.id}</strong></td>
+              <td>${prod.name}</td>
+              <td style="font-weight: 600;">$${prod.price.toFixed(2)}</td>
+              <td style="${prod.stock <= 5 ? 'color: var(--color-error); font-weight: bold;' : ''}">${prod.stock}</td>
+            </tr>
+          `).join('');
+        } else {
+          productTbody.innerHTML = `<tr><td colspan="4" style="color: var(--text-dark); text-align: center;">No records found.</td></tr>`;
+        }
+
+        // 3. Fetch Orders
+        let orders = [];
+        try {
+          const orderRes = await fetch('/api/orders');
+          if (orderRes.ok) {
+            orders = await orderRes.json();
+            statusOrders.className = 'status-dot online';
+          } else {
+            statusOrders.className = 'status-dot offline';
+          }
+        } catch (e) {
+          statusOrders.className = 'status-dot offline';
+        }
+
+        const orderTbody = document.querySelector('#table-orders tbody');
+        document.getElementById('count-orders').textContent = orders.length;
+        if (orders.length > 0) {
+          orderTbody.innerHTML = orders.map(ord => `
+            <tr>
+              <td><strong>${ord.id}</strong></td>
+              <td>${ord.userId}</td>
+              <td>${ord.productId}</td>
+              <td>${ord.quantity}</td>
+              <td style="font-weight:600;">$${ord.totalPrice.toFixed(2)}</td>
+              <td>${getStatusBadge(ord.paymentStatus)}</td>
+              <td>${getStatusBadge(ord.inventoryStatus)}</td>
+              <td>${getStatusBadge(ord.status)}</td>
+            </tr>
+          `).join('');
+        } else {
+          orderTbody.innerHTML = `<tr><td colspan="8" style="color: var(--text-dark); text-align: center;">No orders recorded yet. Make a POST request to place one!</td></tr>`;
+        }
+
+      } catch (err) {
+        console.error('Failed to sync DB states:', err);
+      } finally {
+        setTimeout(() => refreshBtn.classList.remove('spinning'), 500);
+      }
+    }
+
+    // Toggle real-time scheduler
+    function toggleAutoRefresh(enabled) {
+      if (enabled) {
+        if (!autoRefreshInterval) {
+          autoRefreshInterval = setInterval(refreshDatabaseState, 2000);
+        }
+      } else {
+        if (autoRefreshInterval) {
+          clearInterval(autoRefreshInterval);
+          autoRefreshInterval = null;
+        }
+      }
+    }
+
+    // gRPC templates mapping
+    const grpcTemplates = {
+      user: {
+        listUsers: {},
+        getUser: { id: "usr_1" },
+        createUser: { name: "David Miller", email: "david@example.com", balance: 150.00 },
+        updateUserBalance: { id: "usr_1", amount: 100.00 }
+      },
+      product: {
+        listProducts: {},
+        getProduct: { id: "prd_1" },
+        createProduct: { name: "Sleek Desk Lamp", price: 29.99, stock: 100 },
+        updateProductStock: { id: "prd_1", quantity: -5 }
+      },
+      order: {
+        listOrders: {},
+        getOrder: { id: "ord_1" },
+        createOrder: { userId: "usr_1", productId: "prd_1", quantity: 1 }
+      }
+    };
+
+    // Load gRPC Service details (proto file and method lists)
+    async function loadGrpcService(service) {
+      const protoViewer = document.getElementById('grpc-proto-viewer');
+      const methodSelect = document.getElementById('grpc-method');
+      
+      protoViewer.textContent = `Loading ${service}.proto contract...`;
+      
+      try {
+        // Fetch raw proto file contents
+        const res = await fetch(`/api/proto/${service}`);
+        if (res.ok) {
+          const content = await res.text();
+          protoViewer.textContent = content;
+        } else {
+          protoViewer.textContent = `Failed to fetch proto definition: ${res.statusText}`;
+        }
+      } catch (err) {
+        protoViewer.textContent = `Error loading proto: ${err.message}`;
+      }
+
+      // Populate methods dropdown
+      const methods = Object.keys(grpcTemplates[service]);
+      methodSelect.innerHTML = methods.map(m => `<option value="${m}">${m}</option>`).join('');
+      
+      // Load template for first method
+      if (methods.length > 0) {
+        loadGrpcMethodTemplate(methods[0]);
+      }
+    }
+
+    function loadGrpcMethodTemplate(method) {
+      const service = document.getElementById('grpc-service').value;
+      const template = grpcTemplates[service][method];
+      document.getElementById('grpc-payload').value = JSON.stringify(template, null, 2);
+    }
+
+    // Send generic gRPC Call
+    async function sendGrpcRequest() {
+      const service = document.getElementById('grpc-service').value;
+      const method = document.getElementById('grpc-method').value;
+      const payloadString = document.getElementById('grpc-payload').value;
+      
+      const startTime = performance.now();
+      const statusSpan = document.getElementById('res-status');
+      const timeSpan = document.getElementById('res-time');
+      const bodyDiv = document.getElementById('res-body');
+
+      statusSpan.textContent = 'PENDING...';
+      statusSpan.className = 'meta-value';
+      bodyDiv.innerHTML = '<span style="color: var(--text-dark);">Invoking gRPC Method...</span>';
+
+      let payload = {};
+      try {
+        if (payloadString.trim() !== '') {
+          payload = JSON.parse(payloadString);
+        }
+      } catch (e) {
+        statusSpan.textContent = 'BAD JSON';
+        statusSpan.className = 'meta-value status-error';
+        bodyDiv.innerHTML = `<span style="color: var(--color-error);">Invalid Request JSON: ${e.message}</span>`;
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/grpc-invoke', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ service, method, payload })
+        });
+        
+        const data = await res.json();
+        const latency = Math.round(performance.now() - startTime);
+
+        statusSpan.textContent = `${res.status} ${res.statusText}`;
+        if (res.ok) {
+          statusSpan.className = 'meta-value status-success';
+        } else {
+          statusSpan.className = 'meta-value status-error';
+        }
+        timeSpan.textContent = `${latency}ms`;
+        bodyDiv.innerHTML = syntaxHighlightJSON(data);
+
+        // Sync table views after mutation calls (createUser, updateBalance, updateStock, createOrder)
+        if (method.startsWith('create') || method.startsWith('update')) {
+          setTimeout(refreshDatabaseState, 800);
+        }
+      } catch (err) {
+        statusSpan.textContent = 'FAILED';
+        statusSpan.className = 'meta-value status-error';
+        timeSpan.textContent = 'N/A';
+        bodyDiv.innerHTML = `<span style="color: var(--color-error);">${err.message}</span>`;
+      }
+    }
+
+    // ============================================================================
+    // ARCHITECTURE & KAFKA SYSTEM WALKTHROUGH SCRIPT
+    // ============================================================================
+    const nodeCoords = {
+      client: { x: 50, y: 200 },
+      gateway: { x: 180, y: 200 },
+      orderService: { x: 330, y: 80 },
+      userService: { x: 330, y: 200 },
+      productService: { x: 330, y: 320 },
+      kafka: { x: 480, y: 200 }
+    };
+
+    const inspectData = {
+      client: {
+        title: 'Client Web Browser / Test Runner',
+        protocol: 'REST / GraphQL (HTTP)',
+        port: 'Browser / Port 3000',
+        desc: 'The frontend user interface, REST client, or GraphQL client. Initiates e-commerce orders, views catalogs, and requests user account states by communicating with the API Gateway.'
+      },
+      gateway: {
+        title: 'API Gateway (Express Router & Apollo Server)',
+        protocol: 'HTTP proxying to gRPC',
+        port: '3000',
+        desc: 'The single entry point for clients. Exposes standard REST endpoints and a consolidated GraphQL playground. Translates incoming client JSON payloads into synchronous gRPC calls to the downstream microservices.'
+      },
+      orderService: {
+        title: 'Order Microservice (Saga Orchestrator)',
+        protocol: 'gRPC (Server) & Kafka (Pub/Sub)',
+        port: '50053',
+        desc: 'Acts as the Saga Orchestrator. When it receives a checkout gRPC request, it creates a PENDING order in order.db, then publishes an order-created event to Kafka. It listens to outcomes to finalize (COMPLETED) or rollback (FAILED) transactions.'
+      },
+      userService: {
+        title: 'User Microservice (Payment ledger)',
+        protocol: 'gRPC (Server) & Kafka (Consumer/Producer)',
+        port: '50051',
+        desc: 'Manages user accounts and balances in user.db. It handles synchronous user lookups via gRPC, and asynchronously listens for order-created events on Kafka to validate and deduct customer funds, publishing the payment-completed result.'
+      },
+      productService: {
+        title: 'Product Microservice (Inventory catalog)',
+        protocol: 'gRPC (Server) & Kafka (Consumer/Producer)',
+        port: '50052',
+        desc: 'Manages product details, pricing, and stock catalog in product.db. Handles synchronous stock lookups via gRPC, and consumes order-created events on Kafka to reserve inventory item counts, publishing inventory-reserved.'
+      },
+      kafka: {
+        title: 'Apache Kafka Broker (KRaft Mode)',
+        protocol: 'Kafka Event Protocol (TCP)',
+        port: '9092',
+        desc: 'The message backbone of the asynchronous event choreography. Enables services to communicate decoupled through persistent topics. Runs in KRaft mode, eliminating Zookeeper, allowing fast partition orchestration and high throughput.'
+      }
+    };
+
+    function inspectNode(nodeKey) {
+      const data = inspectData[nodeKey];
+      if (!data) return;
+      document.getElementById('inspect-title').textContent = data.title;
+      document.getElementById('inspect-protocol').textContent = data.protocol;
+      document.getElementById('inspect-port').textContent = data.port;
+      document.getElementById('inspect-desc').textContent = data.desc;
+    }
+
+    function animatePacket(fromNode, toNode, color) {
+      const packet = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      packet.setAttribute('r', '5');
+      packet.setAttribute('fill', color);
+      packet.setAttribute('cx', fromNode.x);
+      packet.setAttribute('cy', fromNode.y);
+      packet.style.transition = 'all 0.8s cubic-bezier(0.4, 0, 0.2, 1)';
+      packet.style.filter = 'drop-shadow(0 0 4px ' + color + ')';
+      
+      const svg = document.getElementById('arch-svg');
+      svg.appendChild(packet);
+      
+      packet.getBoundingClientRect();
+      
+      packet.setAttribute('cx', toNode.x);
+      packet.setAttribute('cy', toNode.y);
+      
+      setTimeout(() => {
+        packet.remove();
+      }, 800);
+    }
+
+    const sagaFlows = {
+      success: [
+        {
+          title: "1. Checkout Request",
+          desc: "The client sends a POST request to the API Gateway to place an order. The Gateway forwards the request synchronously to the Order Service using gRPC.",
+          payload: "gRPC: OrderService.CreateOrder({\n  userId: \"usr_1\",\n  productId: \"prd_1\",\n  quantity: 2\n})",
+          packets: [
+            { from: "client", to: "gateway", color: "var(--color-success)" },
+            { from: "gateway", to: "orderService", color: "var(--color-primary)" }
+          ],
+          activeLinks: ["link-client-gateway", "link-gateway-order"]
+        },
+        {
+          title: "2. Order Created & Broadcasted",
+          desc: "The Order Service creates a new order in order.db with status 'PENDING'. It then publishes the 'order-created' event to Kafka.",
+          payload: "KAFKA TOPIC: order-created\nPAYLOAD: {\n  \"orderId\": \"ord_ru6soyl\",\n  \"userId\": \"usr_1\",\n  \"productId\": \"prd_1\",\n  \"quantity\": 2,\n  \"totalPrice\": 99.98\n}",
+          packets: [
+            { from: "orderService", to: "kafka", color: "var(--color-warn)" }
+          ],
+          activeLinks: ["link-order-kafka"]
+        },
+        {
+          title: "3. Decoupled Parallel Processing",
+          desc: "User Service and Product Service consume the 'order-created' event from Kafka simultaneously. Each performs internal database checks and state mutations.",
+          payload: "CONSUMERS ACTIVATED:\n- User Service: Reading usr_1 balance ($1000.00) -> Reserving $99.98\n- Product Service: Reading prd_1 stock (100) -> Reserving 2 items",
+          packets: [
+            { from: "kafka", to: "userService", color: "var(--color-warn)" },
+            { from: "kafka", to: "productService", color: "var(--color-warn)" }
+          ],
+          activeLinks: ["link-kafka-user", "link-kafka-product"]
+        },
+        {
+          title: "4. Success Events Published",
+          desc: "Once processing completes, User Service publishes 'payment-completed' to Kafka. Simultaneously, Product Service publishes 'inventory-reserved' to Kafka.",
+          payload: "KAFKA TOPIC: payment-completed | PAYLOAD: { \"orderId\": \"ord_ru6soyl\" }\nKAFKA TOPIC: inventory-reserved | PAYLOAD: { \"orderId\": \"ord_ru6soyl\" }",
+          packets: [
+            { from: "userService", to: "kafka", color: "var(--color-success)" },
+            { from: "productService", to: "kafka", color: "var(--color-success)" }
+          ],
+          activeLinks: ["link-user-kafka", "link-product-kafka"]
+        },
+        {
+          title: "5. Saga Transaction Finalized",
+          desc: "The Order Service consumes both success events from Kafka, marks the order as 'COMPLETED' in order.db, and notifies the client. Eventual consistency is reached.",
+          payload: "DATABASE UPDATES (order.db):\n- Order status -> COMPLETED\n- Payment status -> SUCCESS\n- Inventory status -> SUCCESS\n\nRESPONSE TO CLIENT: Order successfully placed!",
+          packets: [
+            { from: "kafka", to: "orderService", color: "var(--color-success)" },
+            { from: "orderService", to: "gateway", color: "var(--color-primary)" },
+            { from: "gateway", to: "client", color: "var(--color-success)" }
+          ],
+          activeLinks: ["link-kafka-order", "link-gateway-client"]
+        }
+      ],
+      fail: [
+        {
+          title: "1. Checkout Request",
+          desc: "Client requests an order of 10 Mechanical Keyboards. The API Gateway relays the request to the Order Service via gRPC.",
+          payload: "gRPC: OrderService.CreateOrder({\n  userId: \"usr_1\",\n  productId: \"prd_2\",\n  quantity: 10\n})",
+          packets: [
+            { from: "client", to: "gateway", color: "var(--color-success)" },
+            { from: "gateway", to: "orderService", color: "var(--color-primary)" }
+          ],
+          activeLinks: ["link-client-gateway", "link-gateway-order"]
+        },
+        {
+          title: "2. Order Created & Broadcasted",
+          desc: "Order Service writes a PENDING order to order.db and publishes the 'order-created' event to Kafka.",
+          payload: "KAFKA TOPIC: order-created\nPAYLOAD: {\n  \"orderId\": \"ord_out_of_stock\",\n  \"userId\": \"usr_1\",\n  \"productId\": \"prd_2\",\n  \"quantity\": 10,\n  \"totalPrice\": 899.90\n}",
+          packets: [
+            { from: "orderService", to: "kafka", color: "var(--color-warn)" }
+          ],
+          activeLinks: ["link-order-kafka"]
+        },
+        {
+          title: "3. Processing: User succeeds, Product fails",
+          desc: "User Service successfully reserves the $899.90 from Alice's balance. However, Product Service checks inventory stock (5 left) and detects a stock shortage.",
+          payload: "CONSUMERS ACTIVATED:\n- User Service: usr_1 balance is $1000.00 -> Deducts $899.90 (Succeeds)\n- Product Service: prd_2 stock is 5 -> Requested: 10 (Fails: Out of Stock!)",
+          packets: [
+            { from: "kafka", to: "userService", color: "var(--color-warn)" },
+            { from: "kafka", to: "productService", color: "var(--color-warn)" }
+          ],
+          activeLinks: ["link-kafka-user", "link-kafka-product"]
+        },
+        {
+          title: "4. Outcome Events Emitted",
+          desc: "User Service publishes 'payment-completed' (success) to Kafka. Product Service publishes 'inventory-failed' (failure) to Kafka.",
+          payload: "KAFKA TOPIC: payment-completed | PAYLOAD: { \"orderId\": \"ord_out_of_stock\" }\nKAFKA TOPIC: inventory-failed | PAYLOAD: { \"orderId\": \"ord_out_of_stock\", \"reason\": \"Out of stock\" }",
+          packets: [
+            { from: "userService", to: "kafka", color: "var(--color-success)" },
+            { from: "productService", to: "kafka", color: "var(--color-error)" }
+          ],
+          activeLinks: ["link-user-kafka", "link-product-kafka"]
+        },
+        {
+          title: "5. Compensation Triggered",
+          desc: "Order Service consumes 'inventory-failed'. Since a step failed, it updates order status to 'FAILED' and publishes 'compensation-refund' to refund the user.",
+          payload: "DATABASE UPDATES (order.db):\n- Order status -> FAILED\n- Inventory status -> FAILED\n\nKAFKA TOPIC: compensation-refund\nPAYLOAD: { \"orderId\": \"ord_out_of_stock\", \"userId\": \"usr_1\", \"amount\": 899.90 }",
+          packets: [
+            { from: "kafka", to: "orderService", color: "var(--color-error)" },
+            { from: "orderService", to: "kafka", color: "var(--color-error)" }
+          ],
+          activeLinks: ["link-kafka-order", "link-order-kafka"]
+        },
+        {
+          title: "6. User Service Compensates State",
+          desc: "User Service consumes the 'compensation-refund' event and refunds the $899.90 back to Alice's balance. System state returns to consistency.",
+          payload: "DATABASE UPDATES (user.db):\n- Alice's balance -> Refunded $899.90 (Restored to $1000.00)\n\nRESPONSE TO CLIENT: Order failed (Out of stock). Balance refunded.",
+          packets: [
+            { from: "kafka", to: "userService", color: "var(--color-success)" },
+            { from: "orderService", to: "gateway", color: "var(--color-error)" },
+            { from: "gateway", to: "client", color: "var(--color-error)" }
+          ],
+          activeLinks: ["link-kafka-user", "link-gateway-client"]
+        }
+      ]
+    };
+
+    let activeFlow = 'success';
+    let currentStep = 0;
+
+    function selectSagaFlow(flow) {
+      activeFlow = flow;
+      currentStep = 0;
+      
+      document.getElementById('btn-flow-success').classList.remove('active');
+      document.getElementById('btn-flow-fail').classList.remove('active');
+      
+      if (flow === 'success') {
+        document.getElementById('btn-flow-success').classList.add('active');
+        document.getElementById('saga-flow-label').textContent = 'SUCCESS SAGA FLOW';
+        document.getElementById('saga-flow-label').style.color = 'var(--color-success)';
+      } else {
+        document.getElementById('btn-flow-fail').classList.add('active');
+        document.getElementById('saga-flow-label').textContent = 'FAILED SAGA FLOW (COMPENSATION)';
+        document.getElementById('saga-flow-label').style.color = 'var(--color-error)';
+      }
+      
+      updateSagaStepView();
+    }
+
+    function updateSagaStepView() {
+      const steps = sagaFlows[activeFlow];
+      const step = steps[currentStep];
+      
+      document.getElementById('saga-step-indicator').textContent = `Step ${currentStep + 1} of ${steps.length}`;
+      document.getElementById('saga-step-title').textContent = step.title;
+      document.getElementById('saga-step-desc').textContent = step.desc;
+      
+      const payloadPre = document.getElementById('saga-step-payload');
+      payloadPre.textContent = step.payload;
+      
+      if (activeFlow === 'success') {
+        payloadPre.style.color = 'var(--color-success)';
+        payloadPre.style.borderColor = 'rgba(16, 185, 129, 0.2)';
+      } else {
+        payloadPre.style.color = currentStep >= 4 ? 'var(--color-error)' : 'var(--color-warn)';
+        payloadPre.style.borderColor = currentStep >= 4 ? 'rgba(244, 63, 94, 0.2)' : 'rgba(245, 158, 11, 0.2)';
+      }
+
+      const nextBtn = document.getElementById('btn-next-step');
+      if (currentStep === steps.length - 1) {
+        nextBtn.innerHTML = `<span>Restart</span> <i data-lucide="rotate-ccw" style="width: 14px; height: 14px;"></i>`;
+      } else {
+        nextBtn.innerHTML = `<span>Next Step</span> <i data-lucide="chevron-right" style="width: 14px; height: 14px;"></i>`;
+      }
+      lucide.createIcons();
+
+      document.querySelectorAll('.link-line').forEach(link => {
+        link.className.baseVal = 'link-line';
+        link.style.markerEnd = 'url(#arrow)';
+      });
+
+      step.activeLinks.forEach(linkId => {
+        const link = document.getElementById(linkId);
+        if (link) {
+          if (linkId.includes('kafka')) {
+            link.className.baseVal = 'link-line active-kafka';
+            link.style.markerEnd = 'url(#arrow-amber)';
+          } else if (linkId.includes('gateway') && activeFlow === 'fail' && currentStep >= 4) {
+            link.className.baseVal = 'link-line active-fail';
+            link.style.markerEnd = 'url(#arrow-red)';
+          } else if (linkId.includes('gateway')) {
+            link.className.baseVal = 'link-line active-grpc';
+            link.style.markerEnd = 'url(#arrow-violet)';
+          } else {
+            link.className.baseVal = 'link-line active-http';
+            link.style.markerEnd = 'url(#arrow-green)';
+          }
+        }
+      });
+
+      step.packets.forEach((pkg, index) => {
+        setTimeout(() => {
+          animatePacket(nodeCoords[pkg.from], nodeCoords[pkg.to], pkg.color);
+        }, index * 250);
+      });
+    }
+
+    function prevSagaStep() {
+      if (currentStep > 0) {
+        currentStep--;
+        updateSagaStepView();
+      }
+    }
+
+    function nextSagaStep() {
+      const steps = sagaFlows[activeFlow];
+      if (currentStep < steps.length - 1) {
+        currentStep++;
+      } else {
+        currentStep = 0;
+      }
+      updateSagaStepView();
+    }
+
+    function toggleArchFullscreen() {
+      const pane = document.getElementById('pane-arch');
+      
+      if (document.fullscreenElement === pane) {
+        document.exitFullscreen();
+        return;
+      }
+
+      if (pane.requestFullscreen) {
+        pane.requestFullscreen().catch(err => {
+          console.warn('Native fullscreen failed, falling back to overlay:', err);
+          toggleArchFallbackFullscreen(pane);
+        });
+      } else {
+        toggleArchFallbackFullscreen(pane);
+      }
+    }
+
+    function toggleArchFallbackFullscreen(pane) {
+      const icon = document.getElementById('arch-fs-icon');
+      const text = document.getElementById('arch-fs-text');
+      const isFullscreen = pane.classList.toggle('fallback-fullscreen');
+      
+      if (isFullscreen) {
+        icon.setAttribute('data-lucide', 'minimize');
+        text.textContent = 'Exit';
+      } else {
+        icon.setAttribute('data-lucide', 'maximize');
+        text.textContent = 'Fullscreen';
+      }
+      lucide.createIcons();
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      const pane = document.getElementById('pane-arch');
+      const icon = document.getElementById('arch-fs-icon');
+      const text = document.getElementById('arch-fs-text');
+      
+      if (document.fullscreenElement === pane) {
+        pane.classList.add('fullscreen-mode');
+        icon.setAttribute('data-lucide', 'minimize');
+        text.textContent = 'Exit';
+      } else {
+        pane.classList.remove('fullscreen-mode');
+        pane.classList.remove('fallback-fullscreen');
+        icon.setAttribute('data-lucide', 'maximize');
+        text.textContent = 'Fullscreen';
+      }
+      lucide.createIcons();
+    });
+
+    function insertAtCursor(elementId, text) {
+      const el = document.getElementById(elementId);
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      const val = el.value;
+      el.value = val.substring(0, start) + text + val.substring(end);
+      el.selectionStart = el.selectionEnd = start + text.length;
+      el.focus();
+      el.dispatchEvent(new Event('input'));
+    }
+
+    function quickInsertUrl(endpoint) {
+      const urlInput = document.getElementById('rest-url');
+      urlInput.value = window.location.origin + endpoint;
+      urlInput.dispatchEvent(new Event('input'));
+    }
+
+    // Autocomplete Datastore
+    const suggestionsData = {
+      'rest-url': [
+        { label: '/api/users', value: '/api/users', type: 'endpoint' },
+        { label: '/api/users/usr_1', value: '/api/users/usr_1', type: 'endpoint' },
+        { label: '/api/products', value: '/api/products', type: 'endpoint' },
+        { label: '/api/products/prd_1', value: '/api/products/prd_1', type: 'endpoint' },
+        { label: '/api/orders', value: '/api/orders', type: 'endpoint' },
+        { label: '/api/orders/ord_1', value: '/api/orders/ord_1', type: 'endpoint' }
+      ],
+      'rest-body': [
+        { label: 'userId', value: '"userId": "usr_1"', type: 'property' },
+        { label: 'productId', value: '"productId": "prd_1"', type: 'property' },
+        { label: 'quantity', value: '"quantity": 1', type: 'property' },
+        { label: 'name', value: '"name": "New Product"', type: 'property' },
+        { label: 'email', value: '"email": "user@example.com"', type: 'property' },
+        { label: 'balance', value: '"balance": 500', type: 'property' },
+        { label: 'price', value: '"price": 9.99', type: 'property' },
+        { label: 'stock', value: '"stock": 100', type: 'property' }
+      ],
+      'graphql-query': [
+        { label: 'users { id name balance }', value: 'users {\n    id\n    name\n    balance\n  }', type: 'field' },
+        { label: 'products { id name price stock }', value: 'products {\n    id\n    name\n    price\n    stock\n  }', type: 'field' },
+        { label: 'orders { id status }', value: 'orders {\n    id\n    userId\n    productId\n    quantity\n    totalPrice\n    status\n  }', type: 'field' },
+        { label: 'createUser(...)', value: 'createUser(name: "Charlie Brown", email: "charlie@example.com", balance: 500.0) {\n    id\n    name\n  }', type: 'mutation' },
+        { label: 'createOrder(...)', value: 'createOrder(userId: "usr_1", productId: "prd_1", quantity: 1) {\n    id\n    status\n  }', type: 'mutation' },
+        { label: 'query { ... }', value: 'query {\n  \n}', type: 'structure' },
+        { label: 'mutation { ... }', value: 'mutation {\n  \n}', type: 'structure' }
+      ],
+      'grpc-payload': [
+        { label: 'userId', value: '"userId": "usr_1"', type: 'property' },
+        { label: 'productId', value: '"productId": "prd_1"', type: 'property' },
+        { label: 'quantity', value: '"quantity": 1', type: 'property' },
+        { label: 'name', value: '"name": "Product Name"', type: 'property' },
+        { label: 'email', value: '"email": "email@test.com"', type: 'property' },
+        { label: 'balance', value: '"balance": 1000', type: 'property' }
+      ]
+    };
+
+    function setupAutocomplete(elementId, suggestions) {
+      const el = document.getElementById(elementId);
+      let popup = document.getElementById('global-autocomplete-list');
+      if (!popup) {
+        popup = document.createElement('div');
+        popup.id = 'global-autocomplete-list';
+        popup.className = 'autocomplete-list';
+        document.body.appendChild(popup);
+      }
+      
+      let selectedIndex = -1;
+      let filtered = [];
+
+      el.addEventListener('input', (e) => {
+        const val = el.value;
+        const pos = el.selectionStart;
+        
+        // Find last word boundary
+        const lastWordMatch = val.substring(0, pos).match(/[\w\-]+$/);
+        if (!lastWordMatch) {
+          hidePopup();
+          return;
+        }
+        
+        const word = lastWordMatch[0].toLowerCase();
+        filtered = suggestions.filter(s => s.label.toLowerCase().includes(word));
+        
+        if (filtered.length === 0) {
+          hidePopup();
+          return;
+        }
+        
+        showPopup(word);
+      });
+
+      el.addEventListener('keydown', (e) => {
+        if (popup.style.display !== 'block') return;
+
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          selectedIndex = (selectedIndex + 1) % filtered.length;
+          updateSelection();
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          selectedIndex = (selectedIndex - 1 + filtered.length) % filtered.length;
+          updateSelection();
+        } else if (e.key === 'Enter' || e.key === 'Tab') {
+          e.preventDefault();
+          if (selectedIndex >= 0 && selectedIndex < filtered.length) {
+            selectItem(filtered[selectedIndex]);
+          }
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          hidePopup();
+        }
+      });
+
+      document.addEventListener('click', (e) => {
+        if (e.target !== el && e.target !== popup && !popup.contains(e.target)) {
+          hidePopup();
+        }
+      });
+
+      function showPopup(word) {
+        popup.innerHTML = '';
+        selectedIndex = 0;
+        
+        filtered.forEach((item, index) => {
+          const opt = document.createElement('div');
+          opt.className = 'autocomplete-option' + (index === 0 ? ' selected' : '');
+          
+          const label = document.createElement('span');
+          label.className = 'option-label';
+          label.textContent = item.label;
+          
+          const meta = document.createElement('span');
+          meta.className = 'option-meta';
+          meta.textContent = item.type;
+          
+          opt.appendChild(label);
+          opt.appendChild(meta);
+          
+          opt.addEventListener('mousedown', (e) => {
+            e.preventDefault(); // prevent blur
+            selectItem(item);
+          });
+          
+          popup.appendChild(opt);
+        });
+
+        const rect = el.getBoundingClientRect();
+        popup.style.left = `${rect.left + window.scrollX}px`;
+        popup.style.top = `${rect.bottom + window.scrollY}px`;
+        popup.style.width = `${Math.max(220, rect.width)}px`;
+        popup.style.display = 'block';
+      }
+
+      function updateSelection() {
+        Array.from(popup.children).forEach((child, index) => {
+          if (index === selectedIndex) {
+            child.classList.add('selected');
+            child.scrollIntoView({ block: 'nearest' });
+          } else {
+            child.classList.remove('selected');
+          }
+        });
+      }
+
+      function selectItem(item) {
+        const val = el.value;
+        const pos = el.selectionStart;
+        const lastWordMatch = val.substring(0, pos).match(/[\w\-]+$/);
+        if (lastWordMatch) {
+          const startIdx = lastWordMatch.index;
+          el.value = val.substring(0, startIdx) + item.value + val.substring(pos);
+          el.selectionStart = el.selectionEnd = startIdx + item.value.length;
+        } else {
+          insertAtCursor(elementId, item.value);
+        }
+        hidePopup();
+      }
+
+      function hidePopup() {
+        popup.style.display = 'none';
+        selectedIndex = -1;
+      }
+    }
+
+    // Initial triggers on load
+    window.addEventListener('load', () => {
+      // Set default inputs
+      loadRestTemplate('get-users');
+      // Load first gRPC service
+      loadGrpcService('user');
+      // Fetch DB contents
+      refreshDatabaseState();
+      // Start scheduler
+      toggleAutoRefresh(true);
+
+      // Initialize autocomplete engines
+      setupAutocomplete('rest-url', suggestionsData['rest-url']);
+      setupAutocomplete('rest-body', suggestionsData['rest-body']);
+      setupAutocomplete('graphql-query', suggestionsData['graphql-query']);
+      setupAutocomplete('grpc-payload', suggestionsData['grpc-payload']);
+    });
+  </script>
+</body>
+</html>
+

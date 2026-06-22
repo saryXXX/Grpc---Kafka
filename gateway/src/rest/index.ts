@@ -19,9 +19,14 @@
  */
 
 import { Router } from 'express';
+import { readFileSync } from 'fs';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
 import { userClient, productClient, orderClient } from '../grpc-clients.js';
 
 const router = Router();
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
 // Users REST routes
 router.get('/users', (req, res) => {
@@ -105,6 +110,57 @@ router.post('/orders', (req, res) => {
       res.status(201).json(data);
     }
   );
+});
+
+// Endpoint to fetch plain text .proto files
+router.get('/proto/:service', (req, res) => {
+  const service = req.params.service;
+  if (!['user', 'product', 'order'].includes(service)) {
+    return res.status(400).json({ error: 'Invalid service. Must be user, product, or order' });
+  }
+  try {
+    const protoPath = join(__dirname, `../../../shared/proto/${service}.proto`);
+    const protoContent = readFileSync(protoPath, 'utf8');
+    res.setHeader('Content-Type', 'text/plain');
+    res.send(protoContent);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Endpoint to invoke generic gRPC client method calls
+router.post('/grpc-invoke', (req, res) => {
+  const { service, method, payload } = req.body;
+  if (!['user', 'product', 'order'].includes(service)) {
+    return res.status(400).json({ error: 'Invalid service. Must be user, product, or order' });
+  }
+
+  const clientMap: Record<string, any> = {
+    user: userClient,
+    product: productClient,
+    order: orderClient
+  };
+
+  const client = clientMap[service];
+
+  let normalizedMethod = method;
+  if (method && method.length > 0) {
+    normalizedMethod = method.charAt(0).toLowerCase() + method.slice(1);
+  }
+
+  if (!client || typeof client[normalizedMethod] !== 'function') {
+    return res.status(404).json({ error: `Method '${method}' (${normalizedMethod}) not found on '${service}' service` });
+  }
+
+  client[normalizedMethod](payload || {}, (err: any, data: any) => {
+    if (err) {
+      return res.status(500).json({
+        error: err.details || err.message,
+        code: err.code
+      });
+    }
+    res.json(data);
+  });
 });
 
 export default router;

@@ -91,105 +91,115 @@ async function initKafka() {
     brokers: [process.env.KAFKA_BROKER || 'localhost:9092'],
   });
 
-  const producer = kafka.producer();
-  const consumer = kafka.consumer({ groupId: 'product-service-group' });
+  let initialized = false;
+  while (!initialized) {
+    const producer = kafka.producer();
+    const consumer = kafka.consumer({ groupId: 'product-service-group' });
+    const admin = kafka.admin();
 
-  let connected = false;
-  const admin = kafka.admin();
-
-  while (!connected) {
     try {
       await admin.connect();
       await producer.connect();
       await consumer.connect();
-      connected = true;
       console.log('Product Service: Connected to Kafka.');
+
+      // Pre-create topics to prevent partition errors
+      try {
+        await admin.createTopics({
+          topics: [
+            { topic: 'order-created' },
+            { topic: 'compensation-restock' },
+            { topic: 'inventory-reserved' },
+            { topic: 'inventory-failed' }
+          ]
+        });
+        console.log('Product Service: Topics verified/created.');
+      } catch (err: any) {
+        console.warn('Product Service: Topic creation warning:', err.message);
+      } finally {
+        await admin.disconnect();
+      }
+
+      // Subscribe to topics
+      await consumer.subscribe({ topic: 'order-created', fromBeginning: true });
+      await consumer.subscribe({ topic: 'compensation-restock', fromBeginning: true });
+
+      await consumer.run({
+        eachMessage: async ({ topic, message }) => {
+          if (!message.value) return;
+          const payloadString = message.value.toString();
+          const payload = JSON.parse(payloadString);
+
+          console.log(`Product Service: Received Kafka message on [${topic}]:`, payload);
+
+          if (topic === 'order-created') {
+            const { orderId, productId, quantity } = payload;
+            
+            try {
+              const product = dbOperations.getProduct(productId);
+              if (!product) {
+                console.log(`Product Service: Product ${productId} not found for Order ${orderId}.`);
+                await producer.send({
+                  topic: 'inventory-failed',
+                  messages: [{ value: JSON.stringify({ orderId, reason: 'Product not found' }) }],
+                });
+                return;
+              }
+
+              if (product.stock < quantity) {
+                console.log(`Product Service: Insufficient stock for Product ${productId}. Stock: ${product.stock}, Requested: ${quantity}`);
+                await producer.send({
+                  topic: 'inventory-failed',
+                  messages: [{ value: JSON.stringify({ orderId, reason: 'Insufficient stock quantity' }) }],
+                });
+                return;
+              }
+
+              // Decrement stock
+              dbOperations.updateStock(productId, -quantity);
+              console.log(`Product Service: Stock reserved. Decremented ${quantity} items for Product ${productId}.`);
+              
+              await producer.send({
+                topic: 'inventory-reserved',
+                messages: [{ value: JSON.stringify({ orderId }) }],
+              });
+            } catch (err: any) {
+              console.error(`Product Service: Error reserving stock for Order ${orderId}:`, err);
+              await producer.send({
+                topic: 'inventory-failed',
+                messages: [{ value: JSON.stringify({ orderId, reason: err.message }) }],
+              });
+            }
+          } 
+          
+          else if (topic === 'compensation-restock') {
+            const { productId, quantity, orderId } = payload;
+            try {
+              dbOperations.updateStock(productId, quantity);
+              console.log(`Product Service: Compensated/Restocked ${quantity} items of Product ${productId} for Order ${orderId}.`);
+            } catch (err: any) {
+              console.error(`Product Service: Failed to process restock compensation for Product ${productId}:`, err);
+            }
+          }
+        },
+      });
+
+      initialized = true;
+      console.log('Product Service: Kafka initialization completed.');
     } catch (e: any) {
-      console.warn(`Product Service: Kafka connection failed (${e.message}), retrying in 3s...`);
+      console.warn(`Product Service: Kafka initialization failed (${e.message}), retrying in 3s...`);
+      try {
+        await consumer.disconnect();
+      } catch (err) {}
+      try {
+        await producer.disconnect();
+      } catch (err) {}
+      try {
+        await admin.disconnect();
+      } catch (err) {}
       await new Promise((resolve) => setTimeout(resolve, 3000));
     }
   }
-
-  // Pre-create topics to prevent partition errors
-  try {
-    await admin.createTopics({
-      topics: [
-        { topic: 'order-created' },
-        { topic: 'compensation-restock' },
-        { topic: 'inventory-reserved' },
-        { topic: 'inventory-failed' }
-      ]
-    });
-    console.log('Product Service: Topics verified/created.');
-  } catch (err: any) {
-    console.warn('Product Service: Topic creation warning:', err.message);
-  } finally {
-    await admin.disconnect();
-  }
-
-  // Subscribe to topics
-  await consumer.subscribe({ topic: 'order-created', fromBeginning: true });
-  await consumer.subscribe({ topic: 'compensation-restock', fromBeginning: true });
-
-  await consumer.run({
-    eachMessage: async ({ topic, message }) => {
-      if (!message.value) return;
-      const payloadString = message.value.toString();
-      const payload = JSON.parse(payloadString);
-
-      console.log(`Product Service: Received Kafka message on [${topic}]:`, payload);
-
-      if (topic === 'order-created') {
-        const { orderId, productId, quantity } = payload;
-        
-        try {
-          const product = dbOperations.getProduct(productId);
-          if (!product) {
-            console.log(`Product Service: Product ${productId} not found for Order ${orderId}.`);
-            await producer.send({
-              topic: 'inventory-failed',
-              messages: [{ value: JSON.stringify({ orderId, reason: 'Product not found' }) }],
-            });
-            return;
-          }
-
-          if (product.stock < quantity) {
-            console.log(`Product Service: Insufficient stock for Product ${productId}. Stock: ${product.stock}, Requested: ${quantity}`);
-            await producer.send({
-              topic: 'inventory-failed',
-              messages: [{ value: JSON.stringify({ orderId, reason: 'Insufficient stock quantity' }) }],
-            });
-            return;
-          }
-
-          // Decrement stock
-          dbOperations.updateStock(productId, -quantity);
-          console.log(`Product Service: Stock reserved. Decremented ${quantity} items for Product ${productId}.`);
-          
-          await producer.send({
-            topic: 'inventory-reserved',
-            messages: [{ value: JSON.stringify({ orderId }) }],
-          });
-        } catch (err: any) {
-          console.error(`Product Service: Error reserving stock for Order ${orderId}:`, err);
-          await producer.send({
-            topic: 'inventory-failed',
-            messages: [{ value: JSON.stringify({ orderId, reason: err.message }) }],
-          });
-        }
-      } 
-      
-      else if (topic === 'compensation-restock') {
-        const { productId, quantity, orderId } = payload;
-        try {
-          dbOperations.updateStock(productId, quantity);
-          console.log(`Product Service: Compensated/Restocked ${quantity} items of Product ${productId} for Order ${orderId}.`);
-        } catch (err: any) {
-          console.error(`Product Service: Failed to process restock compensation for Product ${productId}:`, err);
-        }
-      }
-    },
-  });
 }
 
 function main() {

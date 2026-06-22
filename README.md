@@ -46,32 +46,83 @@ This project implements a decentralized E-Commerce microservices architecture bu
 
 ## 3. Getting Started
 
-### Prerequisites
-*   Node.js (v18+)
-*   Docker & Docker Compose
+We have provided automated scripts for both Linux/macOS and Windows to handle environment verification, library installation, database seeding, Kafka startup, and launching the services.
 
-### 1. Start Apache Kafka 4
-Run the official Apache Kafka Docker image in KRaft mode:
-```bash
-docker compose up -d
+### Installation
+Choose the script corresponding to your operating system:
+* **Linux / macOS**:
+  ```bash
+  ./install.sh
+  ```
+* **Windows**:
+  ```cmd
+  install.bat
+  ```
+This will verify prerequisites (Node.js, Docker), install the monorepo dependencies (`npm install`), seed the local SQLite databases (`npm run seed`), and pre-pull the required Apache Kafka Docker images.
+
+### Running the Services
+Start the event broker and all microservices concurrently:
+* **Linux / macOS**:
+  ```bash
+  ./start.sh
+  ```
+* **Windows**:
+  ```cmd
+  start.bat
+  ```
+This script ensures Docker is running, starts the Kafka KRaft event broker, waits for it to initialize, and launches the API Gateway and downstream microservices concurrently.
+
+
+### 4. Run & Access the Frontend (Developer Dashboard)
+The frontend user interface (API Gateway Dashboard & Saga Orchestrator Console) is served directly by the **API Gateway** as static files. There is no separate `frontend` directory.
+
+To start the API Gateway and serve the dashboard, you have two options:
+* **Start everything concurrently (Recommended)**:
+  ```bash
+  npm run dev
+  ```
+* **Start only the API Gateway**:
+  ```bash
+  npm run dev -w gateway
+  ```
+
+Once the gateway is running, open your web browser and navigate to the custom dashboard:
+```text
+http://localhost:3000
 ```
 
-### 2. Install Dependencies
-Install packages at the root workspace:
-```bash
-npm install
-```
+> [!IMPORTANT]
+> **Interactive Architecture Graph & Saga Console:**
+> To access the interactive topology graph showing the full microservices architecture, communication links (gRPC, HTTP, Kafka), and real-time Saga execution flows, click on the **Architecture** tab on the dashboard's top navigation bar.
 
-### 3. Start the Microservices
-Start the API Gateway and the 3 microservices concurrently in development mode:
-```bash
-npm run dev
-```
+The dashboard includes:
+* **Architecture / Saga Visualizer**: Real-time visual graph mapping out requests, events, and service topology (click the **Architecture** tab).
+* **REST API Client**: Send REST requests (GET, POST, PUT, DELETE) with pre-loaded templates.
+* **GraphQL Client**: Build and execute queries and mutations.
+* **gRPC Client**: Invoke RPCs directly on downstream services and view service `.proto` files.
+* **SQLite Database Monitor**: View live table data for `users`, `products`, and `orders`.
 
 ---
 
 ## 4. Testing & Verification
 
+### 1. Developer Dashboard & API Testing Console (Web UI)
+The easiest way to interactively test the REST, GraphQL, and gRPC APIs, watch the Saga workflow in real time, and monitor database state is by using the custom Developer Dashboard.
+
+With the API Gateway running, open your web browser and navigate to:
+```text
+http://localhost:3000
+```
+
+Inside this dashboard, you can:
+* Use the **REST API** tab with preloaded templates (listing users, creating products, placing orders, triggering rollbacks) and click **Send**.
+* Use the **GraphQL Endpoint** tab to execute queries and mutations.
+* Use the **gRPC Client** tab to invoke RPCs directly on downstream services.
+* Watch the live **Saga Flow Visualizer** and **SQLite Database Monitor** to see updates in real time.
+
+---
+
+### 2. Automated Integration Tests
 We have provided a fully automated end-to-end integration test script `test-endpoints.mjs` that creates success and failure Saga checkout flows and verifies correctness using node assertions.
 
 With the dev server running, execute:
@@ -79,7 +130,9 @@ With the dev server running, execute:
 node test-endpoints.mjs
 ```
 
-### Manual API Interaction Examples
+---
+
+### 3. Manual API Interaction Examples (CLI)
 
 #### REST CRUD Endpoints
 *   **Get Users**: `GET http://localhost:3000/api/users`
@@ -97,7 +150,10 @@ node test-endpoints.mjs
     ```
 
 #### GraphQL Queries / Mutations
-Access the GraphQL Playground at `http://localhost:3000/graphql`.
+You can execute GraphQL operations in the **GraphQL tab** of the Developer Dashboard (`http://localhost:3000`) or open the raw Apollo Playground at:
+```text
+http://localhost:3000/graphql
+```
 
 *   **Query**:
     ```graphql

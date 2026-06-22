@@ -164,135 +164,145 @@ async function initKafka() {
     brokers: [process.env.KAFKA_BROKER || 'localhost:9092'],
   });
 
-  kafkaProducer = kafka.producer();
-  const consumer = kafka.consumer({ groupId: 'order-service-group' });
+  let initialized = false;
+  while (!initialized) {
+    kafkaProducer = kafka.producer();
+    const consumer = kafka.consumer({ groupId: 'order-service-group' });
+    const admin = kafka.admin();
 
-  let connected = false;
-  const admin = kafka.admin();
-
-  while (!connected) {
     try {
       await admin.connect();
       await kafkaProducer.connect();
       await consumer.connect();
-      connected = true;
       console.log('Order Service: Connected to Kafka.');
+
+      // Pre-create topics to prevent partition errors
+      try {
+        await admin.createTopics({
+          topics: [
+            { topic: 'order-created' },
+            { topic: 'compensation-refund' },
+            { topic: 'compensation-restock' },
+            { topic: 'payment-completed' },
+            { topic: 'payment-failed' },
+            { topic: 'inventory-reserved' },
+            { topic: 'inventory-failed' }
+          ]
+        });
+        console.log('Order Service: Topics verified/created.');
+      } catch (err: any) {
+        console.warn('Order Service: Topic creation warning:', err.message);
+      } finally {
+        await admin.disconnect();
+      }
+
+      // Subscribe to all Saga outcome topics
+      await consumer.subscribe({ topic: 'payment-completed', fromBeginning: true });
+      await consumer.subscribe({ topic: 'payment-failed', fromBeginning: true });
+      await consumer.subscribe({ topic: 'inventory-reserved', fromBeginning: true });
+      await consumer.subscribe({ topic: 'inventory-failed', fromBeginning: true });
+
+      await consumer.run({
+        eachMessage: async ({ topic, message }) => {
+          if (!message.value) return;
+          const payloadString = message.value.toString();
+          const payload = JSON.parse(payloadString);
+
+          console.log(`Order Service: Received Saga response on [${topic}]:`, payload);
+
+          const { orderId } = payload;
+          const order = dbOperations.getOrder(orderId);
+          if (!order) {
+            console.warn(`Order Service: Order ${orderId} not found in database.`);
+            return;
+          }
+
+          if (topic === 'payment-completed') {
+            if (order.status === 'FAILED') {
+              // Rollback: payment arrived late, but order already failed due to inventory. Refund immediately.
+              console.log(`Order Service: Order ${orderId} already FAILED. Triggering payment refund.`);
+              await kafkaProducer!.send({
+                topic: 'compensation-refund',
+                messages: [{ value: JSON.stringify({ userId: order.user_id, amount: order.total_price, orderId }) }]
+              });
+              dbOperations.updateStatuses(orderId, { paymentStatus: 'SUCCESS' });
+            } else {
+              const updated = dbOperations.updateStatuses(orderId, { paymentStatus: 'SUCCESS' });
+              if (updated && updated.inventory_status === 'SUCCESS') {
+                dbOperations.updateStatuses(orderId, { status: 'COMPLETED' });
+                console.log(`Order Service: Saga complete. Order ${orderId} is now COMPLETED.`);
+              }
+            }
+          }
+
+          else if (topic === 'inventory-reserved') {
+            if (order.status === 'FAILED') {
+              // Rollback: inventory arrived late, but order already failed due to payment. Restock immediately.
+              console.log(`Order Service: Order ${orderId} already FAILED. Triggering stock restock.`);
+              await kafkaProducer!.send({
+                topic: 'compensation-restock',
+                messages: [{ value: JSON.stringify({ productId: order.product_id, quantity: order.quantity, orderId }) }]
+              });
+              dbOperations.updateStatuses(orderId, { inventoryStatus: 'SUCCESS' });
+            } else {
+              const updated = dbOperations.updateStatuses(orderId, { inventoryStatus: 'SUCCESS' });
+              if (updated && updated.payment_status === 'SUCCESS') {
+                dbOperations.updateStatuses(orderId, { status: 'COMPLETED' });
+                console.log(`Order Service: Saga complete. Order ${orderId} is now COMPLETED.`);
+              }
+            }
+          }
+
+          else if (topic === 'payment-failed') {
+            const { reason } = payload;
+            console.log(`Order Service: Payment failed for Order ${orderId} because: ${reason}`);
+            
+            dbOperations.updateStatuses(orderId, { status: 'FAILED', paymentStatus: 'FAILED' });
+
+            // If inventory was already reserved, trigger compensation
+            if (order.inventory_status === 'SUCCESS') {
+              console.log(`Order Service: Triggering restock compensation for Product ${order.product_id}.`);
+              await kafkaProducer!.send({
+                topic: 'compensation-restock',
+                messages: [{ value: JSON.stringify({ productId: order.product_id, quantity: order.quantity, orderId }) }]
+              });
+            }
+          }
+
+          else if (topic === 'inventory-failed') {
+            const { reason } = payload;
+            console.log(`Order Service: Inventory reservation failed for Order ${orderId} because: ${reason}`);
+
+            dbOperations.updateStatuses(orderId, { status: 'FAILED', inventoryStatus: 'FAILED' });
+
+            // If payment was already processed, trigger compensation
+            if (order.payment_status === 'SUCCESS') {
+              console.log(`Order Service: Triggering refund compensation for User ${order.user_id}.`);
+              await kafkaProducer!.send({
+                topic: 'compensation-refund',
+                messages: [{ value: JSON.stringify({ userId: order.user_id, amount: order.total_price, orderId }) }]
+              });
+            }
+          }
+        },
+      });
+
+      initialized = true;
+      console.log('Order Service: Kafka initialization completed.');
     } catch (e: any) {
-      console.warn(`Order Service: Kafka connection failed (${e.message}), retrying in 3s...`);
+      console.warn(`Order Service: Kafka initialization failed (${e.message}), retrying in 3s...`);
+      try {
+        await consumer.disconnect();
+      } catch (err) {}
+      try {
+        await kafkaProducer.disconnect();
+      } catch (err) {}
+      try {
+        await admin.disconnect();
+      } catch (err) {}
       await new Promise((resolve) => setTimeout(resolve, 3000));
     }
   }
-
-  // Pre-create topics to prevent partition errors
-  try {
-    await admin.createTopics({
-      topics: [
-        { topic: 'order-created' },
-        { topic: 'compensation-refund' },
-        { topic: 'compensation-restock' },
-        { topic: 'payment-completed' },
-        { topic: 'payment-failed' },
-        { topic: 'inventory-reserved' },
-        { topic: 'inventory-failed' }
-      ]
-    });
-    console.log('Order Service: Topics verified/created.');
-  } catch (err: any) {
-    console.warn('Order Service: Topic creation warning:', err.message);
-  } finally {
-    await admin.disconnect();
-  }
-
-  // Subscribe to all Saga outcome topics
-  await consumer.subscribe({ topic: 'payment-completed', fromBeginning: true });
-  await consumer.subscribe({ topic: 'payment-failed', fromBeginning: true });
-  await consumer.subscribe({ topic: 'inventory-reserved', fromBeginning: true });
-  await consumer.subscribe({ topic: 'inventory-failed', fromBeginning: true });
-
-  await consumer.run({
-    eachMessage: async ({ topic, message }) => {
-      if (!message.value) return;
-      const payloadString = message.value.toString();
-      const payload = JSON.parse(payloadString);
-
-      console.log(`Order Service: Received Saga response on [${topic}]:`, payload);
-
-      const { orderId } = payload;
-      const order = dbOperations.getOrder(orderId);
-      if (!order) {
-        console.warn(`Order Service: Order ${orderId} not found in database.`);
-        return;
-      }
-
-      if (topic === 'payment-completed') {
-        if (order.status === 'FAILED') {
-          // Rollback: payment arrived late, but order already failed due to inventory. Refund immediately.
-          console.log(`Order Service: Order ${orderId} already FAILED. Triggering payment refund.`);
-          await kafkaProducer!.send({
-            topic: 'compensation-refund',
-            messages: [{ value: JSON.stringify({ userId: order.user_id, amount: order.total_price, orderId }) }]
-          });
-          dbOperations.updateStatuses(orderId, { paymentStatus: 'SUCCESS' });
-        } else {
-          const updated = dbOperations.updateStatuses(orderId, { paymentStatus: 'SUCCESS' });
-          if (updated && updated.inventory_status === 'SUCCESS') {
-            dbOperations.updateStatuses(orderId, { status: 'COMPLETED' });
-            console.log(`Order Service: Saga complete. Order ${orderId} is now COMPLETED.`);
-          }
-        }
-      }
-
-      else if (topic === 'inventory-reserved') {
-        if (order.status === 'FAILED') {
-          // Rollback: inventory arrived late, but order already failed due to payment. Restock immediately.
-          console.log(`Order Service: Order ${orderId} already FAILED. Triggering stock restock.`);
-          await kafkaProducer!.send({
-            topic: 'compensation-restock',
-            messages: [{ value: JSON.stringify({ productId: order.product_id, quantity: order.quantity, orderId }) }]
-          });
-          dbOperations.updateStatuses(orderId, { inventoryStatus: 'SUCCESS' });
-        } else {
-          const updated = dbOperations.updateStatuses(orderId, { inventoryStatus: 'SUCCESS' });
-          if (updated && updated.payment_status === 'SUCCESS') {
-            dbOperations.updateStatuses(orderId, { status: 'COMPLETED' });
-            console.log(`Order Service: Saga complete. Order ${orderId} is now COMPLETED.`);
-          }
-        }
-      }
-
-      else if (topic === 'payment-failed') {
-        const { reason } = payload;
-        console.log(`Order Service: Payment failed for Order ${orderId} because: ${reason}`);
-        
-        dbOperations.updateStatuses(orderId, { status: 'FAILED', paymentStatus: 'FAILED' });
-
-        // If inventory was already reserved, trigger compensation
-        if (order.inventory_status === 'SUCCESS') {
-          console.log(`Order Service: Triggering restock compensation for Product ${order.product_id}.`);
-          await kafkaProducer!.send({
-            topic: 'compensation-restock',
-            messages: [{ value: JSON.stringify({ productId: order.product_id, quantity: order.quantity, orderId }) }]
-          });
-        }
-      }
-
-      else if (topic === 'inventory-failed') {
-        const { reason } = payload;
-        console.log(`Order Service: Inventory reservation failed for Order ${orderId} because: ${reason}`);
-
-        dbOperations.updateStatuses(orderId, { status: 'FAILED', inventoryStatus: 'FAILED' });
-
-        // If payment was already processed, trigger compensation
-        if (order.payment_status === 'SUCCESS') {
-          console.log(`Order Service: Triggering refund compensation for User ${order.user_id}.`);
-          await kafkaProducer!.send({
-            topic: 'compensation-refund',
-            messages: [{ value: JSON.stringify({ userId: order.user_id, amount: order.total_price, orderId }) }]
-          });
-        }
-      }
-    },
-  });
 }
 
 function main() {
